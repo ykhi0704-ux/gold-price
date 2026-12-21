@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gold価格</title>
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gold価格">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23f5c542'/%3E%3Ctext x='50' y='68' font-size='58' text-anchor='middle'%3EAu%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:hidden}
+main{max-width:760px;margin:0 auto;padding:10px}
+.card{background:#1c1c1e;border:1px solid #333;border-radius:14px;padding:12px;margin:10px 0}
+#price{font-size:52px;font-weight:800;line-height:1.05;color:#ffd75e}
+.small{font-size:13px;color:#bbb}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#2c2c2e;color:#fff;border:1px solid #555;border-radius:10px;padding:9px 12px;font-size:15px}
+button.on{background:#f5c542;color:#111;font-weight:700}
+input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:8px;width:110px;font-size:16px}
+#chartWrap{border-radius:12px;padding:4px;transition:box-shadow .3s}
+#chartWrap.glowUp{box-shadow:0 0 24px 6px rgba(60,140,255,.9)}
+#chartWrap.glowDown{box-shadow:0 0 24px 6px rgba(255,60,60,.9)}
+canvas{width:100%;display:block}
+#chart{height:64vh;min-height:440px}
+#rsiChart{height:90px}
+#banner{display:none;background:#7a1010;border:2px solid #ff5555;border-radius:12px;padding:12px;font-weight:700;margin:10px 0}
+#banner.show{display:block}
+#banner.info{background:#123a6b;border-color:#4da3ff}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:4px;text-align:right}td:first-child,th:first-child{text-align:left}
+.bar{height:10px;background:#333;border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%}
+h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-radius:8px;padding:2px 8px;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div id="banner"></div>
+<section class="card">
+<div class="row"><strong style="font-size:20px">Gold価格 XAU/USD</strong><span class="badge">-5.0ドル補正中</span>
+<button id="soundBtn">通知音 オン</button><button id="soundTest">音テスト</button></div>
+<div id="price">---</div>
+<div id="tickerInfo" class="small">読み込み中…</div>
+<div id="spotInfo" class="small"></div>
+<div class="small">取得元: OKX公開データ（XAU-USDT-SWAP）。Vantage/XS/BingXの価格とは数ドルずれることがあります。全価格マイナス5ドル補正表示。1秒更新。</div>
+</section>
+
+<section class="card">
+<div class="row" id="tfBtns">
+<button data-tf="1m">1分</button><button data-tf="5m">5分</button><button data-tf="15m">15分</button>
+<button data-tf="1H">1時間</button><button data-tf="4H" class="on">4時間</button><button data-tf="1D">日足</button>
+</div>
+<div id="trendInfo" class="small" style="margin:8px 0"></div>
+<div id="chartWrap"><canvas id="chart"></canvas></div>
+<div id="volInfo" class="small"></div>
+<div id="sarInfo" class="small"></div>
+</section>
+
+<section class="card">
+<h2>15分足 RSI(14)</h2>
+<div id="rsiInfo">---</div>
+<canvas id="rsiChart"></canvas>
+<div class="small">通知ライン: 75以上 / 25以下</div>
+</section>
+
+<section class="card">
+<h2>フィボナッチ</h2>
+<div class="row">
+<label>安値 <input id="fibLow" type="number" step="0.1" value="3644"></label>
+<label>高値 <input id="fibHigh" type="number" step="0.1" value="3670.5"></label>
+<button id="fibApply">引く</button><button id="fibReverse">⇄ 反転</button>
+</div>
+<div id="fibInfo" class="small" style="margin-top:8px"></div>
+</section>
+
+<section class="card">
+<h2>買い・売りポイント目安</h2>
+<div id="guideInfo" class="small">読み込み中…</div>
+</section>
+
+<section class="card">
+<h2>CRT通知（5分足・15分足）</h2>
+<div class="small">確定足で判定。新しいCRTが出たらバナーと音で知らせます（同じ種類は1分に1回まで）。音は最初に「音テスト」を1回押してください。ページを閉じている間は鳴りません。</div>
+<div id="crtList" class="small" style="margin-top:8px">まだありません</div>
+</section>
+
+<section class="card">
+<h2>板・壁（OKXの板）</h2>
+<div class="small">Vantage/XSのCFDの板ではありません。OKX XAU-USDT-SWAPの板です。買い壁は青、売り壁は赤の帯でチャートに表示します。</div>
+<div id="bookInfo" class="small" style="margin:8px 0"></div>
+<div class="row" style="align-items:flex-start">
+<div style="flex:1;min-width:150px"><strong>売り板</strong><table id="asks"></table></div>
+<div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
+</div>
+</section>
+<div class="small" style="text-align:center;padding:8px">gold-price-v1 / CRT 5分・15分</div>
+</main>
+<script>
+"use strict";
+const OFFSET=-5, INST="XAU-USDT-SWAP";
+const API="https://www.okx.com/api/v5/market/";
+let tf="4H", candles=[], candles15=[], candles5=[], ticker=null, book=null, walls={buy:[],sell:[]};
+let emaGuide={}, soundOn=true, audioCtx=null, lastBeep={}, prevBookTotals=null, prevBookTime=0;
+let fib={low:3644,high:3670.5,reversed:true};
+try{const s=JSON.parse(localStorage.getItem("goldFib")||"null");if(s&&s.low&&s.high)fib=s;}catch(e){}
+document.getElementById("fibLow").value=fib.low;
+document.getElementById("fibHigh").value=fib.high;
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString("ja-JP",{minimumFractionDigits:d,maximumFractionDigits:d}):"---";
+const $=id=>document.getElementById(id);
+async function getJSON(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json();}
+function parseCandles(data){return (data.data||[]).map(a=>({t:+a[0],o:+a[1]+OFFSET,h:+a[2]+OFFSET,l:+a[3]+OFFSET,c:+a[4]+OFFSET,vol:+a[6]||+a[5]||0,confirm:a[8]==="1"})).sort((a,b)=>a.t-b.t);}
+async function fetchTicker(){
+ try{const d=await getJSON(API+"ticker?instId="+INST);const t=d.data[0];ticker=t;
+  const last=+t.last+OFFSET,bid=+t.bidPx+OFFSET,ask=+t.askPx+OFFSET;
+  $("price").textContent=fmt(last);
+  const chg=(+t.last/+t.open24h-1)*100;
+  $("tickerInfo").textContent=`Bid ${fmt(bid)} / Ask ${fmt(ask)} / スプレッド ${fmt(ask-bid)} / 24時間 ${chg>=0?"+":""}${fmt(chg)}% / 高値 ${fmt(+t.high24h+OFFSET)} / 安値 ${fmt(+t.low24h+OFFSET)} / 更新 ${new Date().toLocaleTimeString("ja-JP")}`;
+  checkTrendline(last); drawChart();
+ }catch(e){$("tickerInfo").textContent="価格取得エラー（通信を確認してください）";}
+}
+async function fetchSpot(){
+ try{const d=await getJSON("https://api.gold-api.com/price/XAU");const p=(d.price??d.Price);if(p)$("spotInfo").textContent=`スポット参考 ${fmt(+p+OFFSET)}（-5.0ドル補正込み）`;}catch(e){}
+}
+async function fetchCandles(){
+ try{const d=await getJSON(API+"candles?instId="+INST+"&bar="+tf+"&limit=300");candles=parseCandles(d);drawChart();updateVolSar();}catch(e){}
+}
+async function fetchAux(){
+ try{candles15=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=15m&limit=300"));updateRSI();checkCRT(candles15,"15分足");}
+ catch(e){}
+ try{candles5=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=5m&limit=100"));checkCRT(candles5,"5分足");}
+ catch(e){}
+ for(const bar of["1D","4H","1H"]){
+  try{const cs=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar="+bar+"&limit=300"));
+   emaGuide[bar]={e25:lastEMA(cs,25),e200:lastEMA(cs,200)};}catch(e){}
+ }
+ updateGuide();
+}
+async function fetchBook(){
+ try{const d=await getJSON(API+"books?instId="+INST+"&sz=200");book=d.data[0];updateBook();drawChart();}catch(e){}
+}
+function emaSeries(cs,p){const k=2/(p+1);let e=null;return cs.map(c=>{e=e===null?c.c:c.c*k+e*(1-k);return e;});}
+function lastEMA(cs,p){const s=emaSeries(cs,p);return s[s.length-1];}
+function rsiSeries(cs,p=14){const out=new Array(cs.length).fill(null);if(cs.length<=p)return out;
+ let g=0,l=0;for(let i=1;i<=p;i++){const d=cs[i].c-cs[i-1].c;if(d>0)g+=d;else l-=d;}
+ g/=p;l/=p;out[p]=l===0?100:100-100/(1+g/l);
+ for(let i=p+1;i<cs.length;i++){const d=cs[i].c-cs[i-1].c;g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p;out[i]=l===0?100:100-100/(1+g/l);}
+ return out;}
+function sarSeries(cs){const out=[];if(cs.length<2)return out;let up=cs[1].c>=cs[0].c,sar=up?cs[0].l:cs[0].h,ep=up?cs[0].h:cs[0].l,af=0.02;
+ for(let i=0;i<cs.length;i++){out.push(sar);const c=cs[i];
+  if(up){if(c.h>ep){ep=c.h;af=Math.min(0.2,af+0.02);}sar=sar+af*(ep-sar);
+   if(i>=1)sar=Math.min(sar,cs[i-1].l);if(i>=2)sar=Math.min(sar,cs[i-2].l);
+   if(c.l<sar){up=false;sar=ep;ep=c.l;af=0.02;}}
+  else{if(c.l<ep){ep=c.l;af=Math.min(0.2,af+0.02);}sar=sar+af*(ep-sar);
+   if(i>=1)sar=Math.max(sar,cs[i-1].h);if(i>=2)sar=Math.max(sar,cs[i-2].h);
+   if(c.h>sar){up=true;sar=ep;ep=c.h;af=0.02;}}}
+ return out;}
+function fibPrice(pct){const r=fib.high-fib.low;return fib.reversed?fib.high-pct*r:fib.low+pct*r;}
+function updateFibInfo(){
+ const p70=fibPrice(0.7),a=fibPrice(0.618),b=fibPrice(0.786);
+ $("fibInfo").innerHTML=`現在：${fib.reversed?"高値0%・安値100%（押し目買い用）":"高値100%・安値0%（戻り売り用）"}<br>`+
+ [0,0.236,0.382,0.5,0.618,0.7,0.786,1].map(p=>`${(p*100).toFixed(1)}%: <b>${fmt(fibPrice(p))}</b>`).join(" / ")+
+ `<br>70%スイートゾーン <b>${fmt(p70)}</b>（帯 ${fmt(Math.min(a,b))}〜${fmt(Math.max(a,b))}）`;
+}
+function trendlinePrice(now){
+ const t1=Date.parse("2026-12-10T05:00:00+09:00"),t2=Date.parse("2026-12-21T09:00:00+09:00");
+ return 3851.90+(3690.20-3851.90)*(now-t1)/(t2-t1);
+}
+let trendAlerted=false;
+function checkTrendline(price){
+ const line=trendlinePrice(Date.now());
+ $("trendInfo").textContent=`高値トレンドライン（戻り売りの目安）: ${fmt(line)} / 現在価格との差 ${fmt(price-line)}`;
+ if(price>line&&!trendAlerted){trendAlerted=true;showBanner(`⚠ トレンドライン上抜け！ 現在 ${fmt(price)} / ライン ${fmt(line)}`);beep("trend",false);}
+ if(price<=line)trendAlerted=false;
+}
+function showBanner(msg,info=false){const b=$("banner");b.textContent=msg;b.className="show"+(info?" info":"");
+ clearTimeout(showBanner._t);showBanner._t=setTimeout(()=>{b.className="";},30000);}
+function beep(kind,down){
+ if(!soundOn)return;const now=Date.now();if(lastBeep[kind]&&now-lastBeep[kind]<60000)return;lastBeep[kind]=now;
+ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();
+  const notes=down?[880,660]:[660,880];
+  notes.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);
+   const t=audioCtx.currentTime+i*0.18;g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
+   o.start(t);o.stop(t+0.17);});}catch(e){}
+}
+function detectCRT(cs){
+ const conf=cs.filter(c=>c.confirm);const out=[];
+ for(let i=1;i<conf.length;i++){const r=conf[i-1],c=conf[i];
+  if(c.l<r.l&&c.c>r.l)out.push({t:c.t,dir:"強気CRT",price:c.c,range:[r.l,r.h],target:r.h});
+  else if(c.h>r.h&&c.c<r.h)out.push({t:c.t,dir:"弱気CRT",price:c.c,range:[r.l,r.h],target:r.l});}
+ return out;
+}
+let crtShown={};
+function checkCRT(cs,label){
+ const signals=detectCRT(cs);if(!signals.length)return;
+ const latest=signals[signals.length-1];
+ const conf=cs.filter(c=>c.confirm);const lastConf=conf[conf.length-1];
+ crtShown[label]=signals.slice(-3).map(s=>`${label} ${new Date(s.t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} ${s.dir} 現在${fmt(s.price)} レンジ${fmt(s.range[0])}〜${fmt(s.range[1])} 狙い${fmt(s.target)}方向`);
+ $("crtList").innerHTML=Object.values(crtShown).flat().join("<br>");
+ if(latest.t!==lastConf.t)return;
+ const key="crtSeen:"+label+":"+latest.t+":"+latest.dir;
+ if(localStorage.getItem(key))return;
+ localStorage.setItem(key,"1");
+ showBanner(`Gold ${label} ${latest.dir}！ 現在 ${fmt(latest.price)} / レンジ ${fmt(latest.range[0])}〜${fmt(latest.range[1])} / 狙い ${fmt(latest.target)}方向`,true);
+ beep("crt",latest.dir.startsWith("弱気"));
+}
+function aggregateWalls(levels){
+ const bands={};
+ for(const [p,q] of levels){const price=+p+OFFSET;const band=Math.floor(price/2)*2;
+  bands[band]=(bands[band]||0)+(+q);}
+ return Object.entries(bands).map(([p,q])=>({low:+p,high:+p+2,qty:q})).sort((a,b)=>b.qty-a.qty).slice(0,3);
+}
+function updateBook(){
+ if(!book)return;
+ const asks=book.asks.slice(0,10),bids=book.bids.slice(0,10);
+ const maxQ=Math.max(...asks.concat(bids).map(x=>+x[1]),1);
+ const row=(x,color)=>`<tr><td>${fmt(+x[0]+OFFSET)}</td><td>${fmt(+x[1],1)}</td><td style="width:38%"><div class="bar"><i style="width:${(+x[1]/maxQ*100).toFixed(0)}%;background:${color}"></i></div></td></tr>`;
+ $("asks").innerHTML=asks.slice().reverse().map(x=>row(x,"#ff5555")).join("");
+ $("bids").innerHTML=bids.map(x=>row(x,"#4da3ff")).join("");
+ walls={sell:aggregateWalls(book.asks),buy:aggregateWalls(book.bids)};
+ const mid=ticker?+ticker.last+OFFSET:0;
+ const near=(levels)=>levels.filter(x=>Math.abs(+x[0]+OFFSET-mid)<=5).reduce((s,x)=>s+ +x[1],0);
+ const totals={bid:near(book.bids),ask:near(book.asks)};
+ $("bookInfo").textContent=`±5ドル板数量 買い ${fmt(totals.bid,1)} / 売り ${fmt(totals.ask,1)}　買い壁 ${walls.buy.map(w=>fmt(w.low)+"〜"+fmt(w.high)).join(", ")}　売り壁 ${walls.sell.map(w=>fmt(w.low)+"〜"+fmt(w.high)).join(", ")}`;
+ const now=Date.now();
+ if(prevBookTotals&&now-prevBookTime>=8000){
+  for(const side of["bid","ask"]){
+   if(prevBookTotals[side]>0&&totals[side]>=prevBookTotals[side]*1.3&&totals[side]-prevBookTotals[side]>=100){
+    showBanner(`板急増！ ${side==="bid"?"買い":"売り"}板が増えています（${fmt(prevBookTotals[side],0)}→${fmt(totals[side],0)}）`,true);
+    beep("book",side==="ask");}
+  }
+  prevBookTotals=totals;prevBookTime=now;
+ }else if(!prevBookTotals){prevBookTotals=totals;prevBookTime=now;}
+}
+function updateRSI(){
+ const s=rsiSeries(candles15);const v=s[s.length-1];
+ $("rsiInfo").innerHTML=`RSI <b style="font-size:24px">${fmt(v,1)}</b> ${v>=75?"（75以上）":v<=25?"（25以下）":""}`;
+ const cv=$("rsiChart"),ctx=cv.getContext("2d");const W=cv.clientWidth,H=cv.clientHeight;
+ cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);
+ ctx.clearRect(0,0,W,H);ctx.strokeStyle="#555";
+ for(const y of[25,75]){const yy=H-(y/100)*H;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
+  ctx.fillStyle="#aaa";ctx.fillText(y,4,yy-3);}
+ const vals=s.slice(-80);ctx.strokeStyle="#c792ff";ctx.lineWidth=2;ctx.beginPath();let started=false;
+ vals.forEach((v,i)=>{if(v===null)return;const x=i/(vals.length-1)*W,y=H-(v/100)*H;
+  if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);});ctx.stroke();
+}
+function updateGuide(){
+ const d=emaGuide["1D"],h4=emaGuide["4H"],h1=emaGuide["1H"];if(!d)return;
+ const price=ticker?+ticker.last+OFFSET:0;
+ const view=price<d.e25?"戻り売りメイン（日足25EMAの下）":"日足25EMAの上（上目線への切替確認）";
+ $("guideInfo").innerHTML=`基本目線: <b>${view}</b><br>`+
+ `日足 25EMA ${fmt(d.e25)} / 200EMA ${fmt(d.e200)}<br>4時間 25EMA ${fmt(h4?h4.e25:NaN)} / 200EMA ${fmt(h4?h4.e200:NaN)}<br>1時間 25EMA ${fmt(h1?h1.e25:NaN)} / 200EMA ${fmt(h1?h1.e200:NaN)}<br>`+
+ `売り目安: 日足25EMA付近の戻り売り、トレンドライン付近。買い目安: 日足25EMA上抜け確認後、1時間25EMAの押し目。形（三角・ダブルボトム）はチャートで確認してください。`;
+}
+function updateVolSar(){
+ if(candles.length<21)return;
+ const last=candles[candles.length-1];
+ const avg=candles.slice(-21,-1).reduce((s,c)=>s+c.vol,0)/20;
+ const pace=avg?last.vol/avg:0;
+ $("volInfo").textContent=`出来高 ${fmt(last.vol,1)} / 平均 ${fmt(avg,1)} / ${fmt(pace)}倍${pace>=1.5?"　出来高急増中":""}`;
+ const wrap=$("chartWrap");wrap.className=pace>=1.5?(last.c>=last.o?"glowUp":"glowDown"):"";
+ const sar=sarSeries(candles);const sv=sar[sar.length-1];
+ $("sarInfo").textContent=`パラボリックSAR ${fmt(sv)}（${sv<last.c?"価格の下＝上昇トレンド":"価格の上＝下降トレンド"}、差 ${fmt(Math.abs(last.c-sv))}）`;
+}
+function drawChart(){
+ const cv=$("chart");if(!candles.length)return;
+ const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;
+ const ctx=cv.getContext("2d");ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ ctx.clearRect(0,0,W,H);
+ const cs=candles.slice(-80);
+ const volH=H*0.14,priceH=H-volH-24,padR=58,plotW=W-padR;
+ let hi=Math.max(...cs.map(c=>c.h)),lo=Math.min(...cs.map(c=>c.l));
+ hi=Math.max(hi,fib.high);lo=Math.min(lo,fib.low);
+ const pad=(hi-lo)*0.06||1;hi+=pad;lo-=pad;
+ const y=p=>priceH-(p-lo)/(hi-lo)*priceH;
+ const x=i=>plotW*(i+0.5)/cs.length, cw=Math.max(2,plotW/cs.length*0.65);
+ // walls
+ for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.20)";ctx.fillRect(0,y(w.high),plotW,y(w.low)-y(w.high));}
+ for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.20)";ctx.fillRect(0,y(w.high),plotW,y(w.low)-y(w.high));}
+ // fib band + lines
+ const a=fibPrice(0.618),b=fibPrice(0.786);
+ ctx.fillStyle="rgba(199,146,255,.18)";ctx.fillRect(0,y(Math.max(a,b)),plotW,y(Math.min(a,b))-y(Math.max(a,b)));
+ ctx.font="11px sans-serif";
+ for(const p of[0,0.236,0.382,0.5,0.618,0.7,0.786,1]){
+  const price=fibPrice(p),yy=y(price);if(yy<0||yy>priceH)continue;
+  ctx.strokeStyle=p===0.7?"#ffd75e":"rgba(199,146,255,.7)";ctx.lineWidth=p===0.7?2:1;
+  ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
+  ctx.fillStyle=p===0.7?"#ffd75e":"#c792ff";ctx.fillText((p*100).toFixed(1)+"% "+fmt(price),4,yy-3);}
+ // trendline
+ ctx.strokeStyle="#4dd0e1";ctx.lineWidth=3;ctx.beginPath();let started=false;
+ cs.forEach((c,i)=>{const yy=y(trendlinePrice(c.t));
+  if(yy<-50||yy>priceH+50){started=false;return;}
+  if(!started){ctx.moveTo(x(i),yy);started=true;}else ctx.lineTo(x(i),yy);});ctx.stroke();
+ // EMA
+ const all=candles,off=all.length-cs.length;
+ for(const [p,color] of[[25,"#4da3ff"],[200,"#ff7eb6"]]){
+  const s=emaSeries(all,p);ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.beginPath();started=false;
+  cs.forEach((c,i)=>{const yy=y(s[off+i]);if(yy<0||yy>priceH){started=false;return;}
+   if(!started){ctx.moveTo(x(i),yy);started=true;}else ctx.lineTo(x(i),yy);});ctx.stroke();}
+ // candles + volume
+ const maxVol=Math.max(...cs.map(c=>c.vol),1);
+ cs.forEach((c,i)=>{const up=c.c>=c.o;ctx.strokeStyle=up?"#26c281":"#ff5555";ctx.fillStyle=ctx.strokeStyle;
+  ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x(i),y(c.h));ctx.lineTo(x(i),y(c.l));ctx.stroke();
+  const top=y(Math.max(c.o,c.c)),bot=y(Math.min(c.o,c.c));
+  ctx.fillRect(x(i)-cw/2,top,cw,Math.max(1.5,bot-top));
+  const vh=c.vol/maxVol*volH;ctx.globalAlpha=.75;ctx.fillRect(x(i)-cw/2,H-24-vh,cw,vh);ctx.globalAlpha=1;});
+ // SAR dots
+ const sar=sarSeries(all);ctx.fillStyle="#ff9800";
+ cs.forEach((c,i)=>{const yy=y(sar[off+i]);if(yy<0||yy>priceH)return;
+  ctx.beginPath();ctx.arc(x(i),yy,2.2,0,7);ctx.fill();});
+ // price labels
+ ctx.fillStyle="#aaa";ctx.font="11px sans-serif";
+ for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,0),plotW+4,y(p)+4);}
+ if(ticker){const p=+ticker.last+OFFSET,yy=y(p);
+  ctx.strokeStyle="#ffd75e";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ffd75e";ctx.fillText(fmt(p),plotW+4,yy+4);}
+ // time labels
+ ctx.fillStyle="#888";
+ [0,Math.floor(cs.length/2),cs.length-1].forEach(i=>{const d=new Date(cs[i].t);
+  ctx.fillText(d.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}),Math.min(x(i),W-90),H-6);});
+}
+$("tfBtns").addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;tf=b.dataset.tf;
+ document.querySelectorAll("#tfBtns button").forEach(x=>x.classList.toggle("on",x===b));
+ fetchCandles();
+});
+$("fibApply").onclick=()=>{fib.low=+$("fibLow").value;fib.high=+$("fibHigh").value;
+ localStorage.setItem("goldFib",JSON.stringify(fib));updateFibInfo();drawChart();};
+$("fibReverse").onclick=()=>{fib.reversed=!fib.reversed;
+ localStorage.setItem("goldFib",JSON.stringify(fib));updateFibInfo();drawChart();};
+$("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent="通知音 "+(soundOn?"オン":"オフ");};
+$("soundTest").onclick=()=>{soundOn=true;$("soundBtn").textContent="通知音 オン";lastBeep={};beep("test",false);showBanner("音テスト中。音が聞こえたら通知音は有効です。",true);};
+window.addEventListener("resize",()=>{drawChart();updateRSI();});
+updateFibInfo();
+fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();
+setInterval(fetchTicker,1000);
+setInterval(fetchCandles,5000);
+setInterval(fetchBook,5000);
+setInterval(fetchAux,30000);
+setInterval(fetchSpot,30000);
+</script>
+</body>
+</html>

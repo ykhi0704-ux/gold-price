@@ -33,6 +33,9 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 .reloadBtn{background:#1d7a3a;color:#fff;border:2px solid #4ade80;font-weight:800;font-size:17px;padding:10px 18px;border-radius:12px}
 .reloadBtn:active{background:#145c2b}
 #chartCard.fs .reloadBtn{padding:6px 12px;font-size:15px;white-space:nowrap}
+#tfBtns .reloadBtn{margin-left:auto}
+#fsRsi{font-size:16px;padding:7px 12px;white-space:nowrap}
+#chartCard.fs #fsRsi{font-size:15px}
 #fsClose{display:none;background:#7a1010;border-color:#ff5555;font-weight:700}
 #chartCard.fs #fsClose{display:inline-block}
 .legend{font-size:12px;color:#ccc;display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
@@ -71,7 +74,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </div>
 <div id="trendInfo" class="small fsHide" style="margin:8px 0"></div>
 <div class="legend fsHide"><span><b style="color:#e0aaff">━ フィボ</b></span><span><b style="color:#ffd75e">━ 70%</b></span><span><b style="color:#4da3ff">━ EMA25</b></span><span><b style="color:#ff7eb6">━ EMA200</b></span><span><b style="color:#ff9800">● SAR</b></span><span><b style="color:#4dd0e1">━ 高値ライン</b></span><span><b style="color:#6db3ff">■ 買い壁</b></span><span><b style="color:#ff7b7b">■ 売り壁</b></span></div>
-<div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="fsClose">✕ 全画面を閉じる</button><span id="rangeInfo" class="small"></span></div>
+<div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="fsClose">✕ 全画面を閉じる</button><span id="fsRsi" class="badge">RSI(15分) ---</span><span id="rangeInfo" class="small"></span></div>
 <div class="small fsHide">チャートを横にスワイプ／ドラッグで過去へ、上下ドラッグで価格帯をずらせます。右端の価格表示を上下にスライドすると目盛り間隔が変わります（上へ＝広がる／拡大、下へ＝縮まる／縮小）。「最新に戻る」「↕ 価格自動」で自動表示に戻ります。時間足の隣の「⛶ 全画面」ボタン（またはチャート長押し）でチャート全画面、もう一度押す・✕・Escで戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
 <div id="chartWrap"><canvas id="chart"></canvas></div>
 <div id="fibSummary" style="font-size:15px;margin:6px 0"></div>
@@ -117,7 +120,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v6 / 更新ボタン / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v7 / 更新ボタン・全画面RSI / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -144,6 +147,7 @@ async function fetchTicker(){
   const chg=(+t.last/+t.open24h-1)*100;
   $("tickerInfo").textContent=`Bid ${fmt(bid)} / Ask ${fmt(ask)} / スプレッド ${fmt(ask-bid)} / 24時間 ${chg>=0?"+":""}${fmt(chg)}% / 高値 ${fmt(+t.high24h+OFFSET)} / 安値 ${fmt(+t.low24h+OFFSET)} / 更新 ${new Date().toLocaleTimeString("ja-JP")}`;
   checkTrendline(last); drawChart();
+  if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}
  }catch(e){$("tickerInfo").textContent="価格取得エラー（通信を確認してください）";}
 }
 async function fetchSpot(){
@@ -282,6 +286,7 @@ function updateBook(){
 function updateRSI(){
  const s=rsiSeries(candles15);const v=s[s.length-1];
  $("rsiInfo").innerHTML=`RSI <b style="font-size:24px">${fmt(v,1)}</b> ${v>=75?"（75以上）":v<=25?"（25以下）":""}`;
+ const fr=$("fsRsi");if(fr){fr.textContent=`RSI(15分) ${fmt(v,1)}`;fr.style.background=v>=75?"#ff5555":v<=25?"#4da3ff":"#f5c542";fr.style.color=v>=75?"#fff":"#111";}
  const cv=$("rsiChart"),ctx=cv.getContext("2d");const W=cv.clientWidth,H=cv.clientHeight;
  cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);
  ctx.clearRect(0,0,W,H);ctx.strokeStyle="#555";

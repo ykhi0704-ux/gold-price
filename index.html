@@ -122,7 +122,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v10 / 描画ツール追加 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v11 / 消しゴムは1本だけ / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -568,7 +568,9 @@ document.addEventListener("fullscreenchange",()=>{
      const pt=ptToXY(d.t1,d.p1+(d.p2-d.p1)*r);if(pt)dd=Math.min(dd,Math.abs(py-pt.y));});}
    else dd=distSeg(A,B);
    if(dd<bestD){bestD=dd;best=i;}});
-  if(best>=0){drawings.splice(best,1);saveDrawings();}
+  if(best>=0){drawings.splice(best,1);saveDrawings();
+   $("drawHint").textContent="1本だけ消しました（残り"+drawings.length+"本）";}
+  else{$("drawHint").textContent="線に近づけてタップしてください（残り"+drawings.length+"本）";}
  }
  cv.addEventListener("pointerup",endDrag);
  cv.addEventListener("pointercancel",endDrag);

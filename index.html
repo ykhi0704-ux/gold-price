@@ -76,7 +76,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div id="trendInfo" class="small fsHide" style="margin:8px 0"></div>
 <div class="legend fsHide"><span><b style="color:#e0aaff">━ フィボ</b></span><span><b style="color:#ffd75e">━ 70%</b></span><span><b style="color:#4da3ff">━ EMA25</b></span><span><b style="color:#ff7eb6">━ EMA200</b></span><span><b style="color:#ff9800">● SAR</b></span><span><b style="color:#4dd0e1">━ 高値ライン</b></span><span><b style="color:#6db3ff">■ 買い壁</b></span><span><b style="color:#ff7b7b">■ 売り壁</b></span></div>
 <div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="drawBtn" type="button">✏️ 描画ツール</button><button id="fsClose">✕ 全画面を閉じる</button><span id="fsRsi" class="badge">RSI(15分) ---</span><span id="rangeInfo" class="small"></span></div>
-<div id="drawMenu"><button data-tool="parallel" type="button">平行線</button><button data-tool="hline" type="button">水平線</button><button data-tool="trend" type="button">トレンドライン</button><button data-tool="fib" type="button">フィボナッチ</button><button data-tool="erase" type="button">消しゴム</button><button id="drawClear" type="button">全消去</button><button data-tool="off" type="button">描画オフ</button><span id="drawHint" class="small"></span></div>
+<div id="drawMenu"><button data-tool="parallel" type="button">平行線</button><button data-tool="hline" type="button">水平線</button><button data-tool="trend" type="button">トレンドライン</button><button data-tool="fib" type="button">フィボナッチ</button><button data-tool="erase" type="button">消しゴム</button><button id="drawClear" type="button">全消去</button><button id="builtinToggle" type="button">フィボ・高値ライン表示</button><button data-tool="off" type="button">描画オフ</button><span id="drawHint" class="small"></span></div>
 <div class="small fsHide">チャートを横にスワイプ／ドラッグで過去へ、上下ドラッグで価格帯をずらせます。右端の価格表示を上下にスライドすると目盛り間隔が変わります（上へ＝広がる／拡大、下へ＝縮まる／縮小）。「最新に戻る」「↕ 価格自動」で自動表示に戻ります。時間足の隣の「⛶ 全画面」ボタン（またはチャート長押し）でチャート全画面、もう一度押す・✕・Escで戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
 <div id="chartWrap"><canvas id="chart"></canvas></div>
 <div id="fibSummary" style="font-size:15px;margin:6px 0"></div>
@@ -122,7 +122,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v11 / 消しゴムは1本だけ / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v12 / 全消去でフィボ・高値ラインも消える / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -137,6 +137,11 @@ let viewOffset=0;const historyCache={},historyLoaded={};
 let drawTool=null,drawPreview=null,drawings=[];
 try{drawings=JSON.parse(localStorage.getItem("goldDrawings")||"[]");if(!Array.isArray(drawings))drawings=[];}catch(e){drawings=[];}
 function saveDrawings(){try{localStorage.setItem("goldDrawings",JSON.stringify(drawings));}catch(e){}}
+let showBuiltin=true;
+try{showBuiltin=localStorage.getItem("goldShowBuiltin")!=="0";}catch(e){}
+function saveShowBuiltin(){try{localStorage.setItem("goldShowBuiltin",showBuiltin?"1":"0");}catch(e){}
+ const b=document.getElementById("builtinToggle");
+ if(b)b.textContent=showBuiltin?"フィボ・高値ライン非表示":"フィボ・高値ライン表示";}
 function ptToXY(t,price){if(!lastScale||!lastScale.step)return null;
  const idx=(t-lastScale.t0)/lastScale.step;
  return{x:lastScale.plotW*(idx+0.5)/lastScale.totalSlots,
@@ -370,7 +375,7 @@ function drawChart(){
   ri.textContent=`${f(cs[0].t)} 〜 ${f(cs[cs.length-1].t)}${viewOffset?`（過去表示中・最新から${viewOffset}本前）`:"（最新）"}`;}
  const volH=H*0.14,priceH=H-volH-24,padR=32,plotW=W-padR;
  let hi=Math.max(...cs.map(c=>c.h)),lo=Math.min(...cs.map(c=>c.l));
- hi=Math.max(hi,fib.high);lo=Math.min(lo,fib.low);
+ if(showBuiltin){hi=Math.max(hi,fib.high);lo=Math.min(lo,fib.low);}
  const pad=(hi-lo)*0.06||1;hi+=pad;lo-=pad;
  // 価格ズーム（右端の価格軸を上下スライド）と上下ドラッグによる価格帯移動
  const baseRange=hi-lo,baseCenter=(hi+lo)/2;
@@ -390,8 +395,8 @@ function drawChart(){
  for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
  for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
  // fib sweet-zone band
- const a=fibPrice(0.618),b=fibPrice(0.786);
- ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));
+ if(showBuiltin){const a=fibPrice(0.618),b=fibPrice(0.786);
+ ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
  // volume + average line
  const maxVol=Math.max(...cs.map(c=>c.vol),1);
  cs.forEach((c,i)=>{const vh=c.vol/maxVol*volH;ctx.fillStyle=c.c>=c.o?"rgba(38,194,129,.9)":"rgba(255,85,85,.9)";
@@ -415,17 +420,17 @@ function drawChart(){
   if(lastY!==null){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(latestX,lastY);ctx.lineTo(plotW,lastY);ctx.stroke();ctx.restore();
    labelBg(ctx,name,Math.min(plotW-58,latestX+10),Math.max(13,Math.min(priceH-4,lastY-4)),color);}}
  // trendline (thick, labelled)
- ctx.strokeStyle="#4dd0e1";ctx.lineWidth=4;ctx.beginPath();let tStarted=false,tLastY=null;
+ if(showBuiltin){ctx.strokeStyle="#4dd0e1";ctx.lineWidth=4;ctx.beginPath();let tStarted=false,tLastY=null;
  const stepMs=cs.length>1?cs[cs.length-1].t-cs[cs.length-2].t:0;
  for(let i=0;i<totalSlots;i++){const t=i<cs.length?cs[i].t:cs[cs.length-1].t+stepMs*(i-cs.length+1);
   const yy=y(trendlinePrice(t));
   if(yy<-60||yy>priceH+60){tStarted=false;continue;}
   if(!tStarted){ctx.moveTo(x(i),yy);tStarted=true;}else ctx.lineTo(x(i),yy);
   if(i===cs.length-1&&yy>=0&&yy<=priceH)tLastY=yy;}ctx.stroke();
- if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(plotW-118,latestX+10),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");
+ if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(plotW-118,latestX+10),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");}
  // fib lines ON TOP of everything, very thin, staggered labels
  const fibLevels=[0,0.236,0.382,0.5,0.618,0.7,0.786,1];
- fibLevels.forEach((p,idx)=>{
+ if(showBuiltin)fibLevels.forEach((p,idx)=>{
   const price=fibPrice(p),yy=y(price);if(yy<0||yy>priceH)return;
   const is70=p===0.7;
   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1:0.7;
@@ -472,9 +477,9 @@ $("tfBtns").addEventListener("click",e=>{
  fetchCandles();
 });
 $("fibApply").onclick=()=>{fib.low=+$("fibLow").value;fib.high=+$("fibHigh").value;
- localStorage.setItem("goldFib",JSON.stringify(fib));updateFibInfo();drawChart();};
+ localStorage.setItem("goldFib",JSON.stringify(fib));showBuiltin=true;saveShowBuiltin();updateFibInfo();drawChart();};
 $("fibReverse").onclick=()=>{fib.reversed=!fib.reversed;
- localStorage.setItem("goldFib",JSON.stringify(fib));updateFibInfo();drawChart();};
+ localStorage.setItem("goldFib",JSON.stringify(fib));showBuiltin=true;saveShowBuiltin();updateFibInfo();drawChart();};
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent="通知音 "+(soundOn?"オン":"オフ");};
 $("soundTest").onclick=()=>{soundOn=true;$("soundBtn").textContent="通知音 オン";lastBeep={};beep("test",false);showBanner("音テスト中。音が聞こえたら通知音は有効です。",true);};
 function shiftView(n){viewOffset=Math.max(0,Math.min(viewOffset+n,Math.max(0,candles.length-20)));drawChart();}
@@ -581,7 +586,9 @@ const TOOL_NAMES={parallel:"平行線",hline:"水平線",trend:"トレンドラ�
 $("drawBtn").onclick=()=>$("drawMenu").classList.toggle("open");
 $("drawMenu").addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
- if(b.id==="drawClear"){drawings=[];saveDrawings();drawChart();$("drawHint").textContent="全部消しました";return;}
+ if(b.id==="drawClear"){drawings=[];saveDrawings();showBuiltin=false;saveShowBuiltin();drawChart();$("drawHint").textContent="全部消しました（フィボ・高値ラインも非表示。戻すときは「フィボ・高値ライン表示」）";return;}
+ if(b.id==="builtinToggle"){showBuiltin=!showBuiltin;saveShowBuiltin();drawChart();
+  $("drawHint").textContent=showBuiltin?"フィボ・高値ラインを表示しました":"フィボ・高値ラインを消しました";return;}
  const tool=b.dataset.tool;if(!tool)return;
  drawTool=tool==="off"?null:tool;drawPreview=null;
  $("drawBtn").textContent=drawTool?"✏️ 描画: "+TOOL_NAMES[drawTool]:"✏️ 描画ツール";
@@ -594,6 +601,7 @@ $("drawMenu").addEventListener("click",e=>{
  if(!drawTool)$("drawMenu").classList.remove("open");
  drawChart();
 });
+saveShowBuiltin();
 window.addEventListener("resize",()=>{drawChart();updateRSI();});
 updateFibInfo();
 fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();

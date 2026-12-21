@@ -122,7 +122,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v12 / 全消去でフィボ・高値ラインも消える / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v13 / 過去表示でも現在価格ラベル固定・再接続強化 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -135,7 +135,10 @@ try{const s=JSON.parse(localStorage.getItem("goldFib")||"null");
  if(s&&Number.isFinite(s.low)&&Number.isFinite(s.high)&&s.high>s.low&&s.high-s.low<500)fib={low:s.low,high:s.high,reversed:s.reversed!==false};}catch(e){}
 let viewOffset=0;const historyCache={},historyLoaded={};
 let drawTool=null,drawPreview=null,drawings=[];
-try{drawings=JSON.parse(localStorage.getItem("goldDrawings")||"[]");if(!Array.isArray(drawings))drawings=[];}catch(e){drawings=[];}
+try{drawings=JSON.parse(localStorage.getItem("goldDrawings")||"[]");
+ if(!Array.isArray(drawings))drawings=[];
+ drawings=drawings.filter(d=>d&&["hline","trend","parallel","fib"].includes(d.type)&&
+  [d.t1,d.p1,d.t2,d.p2].every(Number.isFinite));}catch(e){drawings=[];}
 function saveDrawings(){try{localStorage.setItem("goldDrawings",JSON.stringify(drawings));}catch(e){}}
 let showBuiltin=true;
 try{showBuiltin=localStorage.getItem("goldShowBuiltin")!=="0";}catch(e){}
@@ -160,7 +163,7 @@ function drawOne(ctx,d,preview){
  else if(d.type==="trend"){seg(A,B,"#4dd0e1");}
  else if(d.type==="parallel"){seg(A,B,"#ff7eb6");
   const dp=d.dp||0;seg(ptToXY(d.t1,d.p1+dp),ptToXY(d.t2,d.p2+dp),"#ff7eb6");}
- else if(d.type==="fib"){seg(A,B,"#888",[3,4]);
+ else if(d.type==="fib"){if(!A||!B){ctx.restore();return;}seg(A,B,"#888",[3,4]);
   [0,0.236,0.382,0.5,0.618,0.7,0.786,1].forEach(r=>{
    const price=d.p1+(d.p2-d.p1)*r,pt=ptToXY(d.t1,price);if(!pt)return;
    const x1=Math.min(A.x,B.x),x2=Math.max(A.x,B.x);
@@ -174,23 +177,45 @@ document.getElementById("fibLow").value=fib.low;
 document.getElementById("fibHigh").value=fib.high;
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString("ja-JP",{minimumFractionDigits:d,maximumFractionDigits:d}):"---";
 const $=id=>document.getElementById(id);
-async function getJSON(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json();}
+async function getJSON(url){
+ const ctl=("AbortController" in window)?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),8000):null;
+ try{const r=await fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined});
+  if(!r.ok)throw new Error(r.status);
+  const d=await r.json();
+  if(d&&d.code!==undefined&&String(d.code)!=="0")throw new Error("api "+d.code);
+  return d;
+ }finally{if(timer)clearTimeout(timer);}
+}
+let tickerBusy=false,lastTickerOk=0,candlesBusy=false,bookBusy=false;
+const TF_MS={"1m":60000,"5m":300000,"15m":900000,"1H":3600000,"4H":14400000,"1D":86400000};
 function parseCandles(data){return (data.data||[]).map(a=>({t:+a[0],o:+a[1]+OFFSET,h:+a[2]+OFFSET,l:+a[3]+OFFSET,c:+a[4]+OFFSET,vol:+a[6]||+a[5]||0,confirm:a[8]==="1"})).sort((a,b)=>a.t-b.t);}
 async function fetchTicker(){
- try{const d=await getJSON(API+"ticker?instId="+INST);const t=d.data[0];ticker=t;
+ if(tickerBusy)return;tickerBusy=true;
+ try{const d=await getJSON(API+"ticker?instId="+INST);const t=d.data&&d.data[0];
+  if(!t||!Number.isFinite(+t.last))throw new Error("no ticker");
+  ticker=t;lastTickerOk=Date.now();
   const last=+t.last+OFFSET,bid=+t.bidPx+OFFSET,ask=+t.askPx+OFFSET;
   $("price").textContent=fmt(last);
   const chg=(+t.last/+t.open24h-1)*100;
   $("tickerInfo").textContent=`Bid ${fmt(bid)} / Ask ${fmt(ask)} / スプレッド ${fmt(ask-bid)} / 24時間 ${chg>=0?"+":""}${fmt(chg)}% / 高値 ${fmt(+t.high24h+OFFSET)} / 安値 ${fmt(+t.low24h+OFFSET)} / 更新 ${new Date().toLocaleTimeString("ja-JP")}`;
-  checkTrendline(last); drawChart();
-  if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}
- }catch(e){$("tickerInfo").textContent="価格取得エラー（通信を確認してください）";}
+  // 最新足にも現在価格を反映（ローソク足取得が遅れてもチャートが動く）
+  try{if(candles.length){const lc=candles[candles.length-1];
+   if(Date.now()-lc.t<(TF_MS[tf]||3600000)*1.5){lc.c=last;lc.h=Math.max(lc.h,last);lc.l=Math.min(lc.l,last);}}}catch(e){}
+  try{checkTrendline(last);}catch(e){}
+  try{drawChart();}catch(e){}
+  try{if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}}catch(e){}
+ }catch(e){
+  const ago=lastTickerOk?`（最終更新 ${new Date(lastTickerOk).toLocaleTimeString("ja-JP")}）`:"";
+  $("tickerInfo").textContent="価格を再取得中…"+ago;
+ }finally{tickerBusy=false;}
 }
 async function fetchSpot(){
  try{const d=await getJSON("https://api.gold-api.com/price/XAU");const p=(d.price??d.Price);if(p)$("spotInfo").textContent=`スポット参考 ${fmt(+p+OFFSET)}（-5.0ドル補正込み）`;}catch(e){}
 }
 function mergeCandles(a,b){const m=new Map();for(const c of a.concat(b))m.set(c.t,c);return[...m.values()].sort((x,y)=>x.t-y.t);}
 async function fetchCandles(){
+ if(candlesBusy)return;candlesBusy=true;
  const myTf=tf;
  try{const d=await getJSON(API+"candles?instId="+INST+"&bar="+myTf+"&limit=300");
   let merged=mergeCandles(historyCache[myTf]||[],parseCandles(d));
@@ -209,6 +234,7 @@ async function fetchCandles(){
    }
   }
  }catch(e){historyLoaded[myTf]=false;}
+ finally{candlesBusy=false;if(tf!==myTf)fetchCandles();}
 }
 async function fetchAux(){
  try{candles15=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=15m&limit=300"));updateRSI();checkCRT(candles15,"15分足");}
@@ -222,7 +248,9 @@ async function fetchAux(){
  updateGuide();
 }
 async function fetchBook(){
- try{const d=await getJSON(API+"books?instId="+INST+"&sz=200");book=d.data[0];updateBook();drawChart();}catch(e){}
+ if(bookBusy)return;bookBusy=true;
+ try{const d=await getJSON(API+"books?instId="+INST+"&sz=200");book=d.data&&d.data[0];if(book){updateBook();drawChart();}}catch(e){}
+ finally{bookBusy=false;}
 }
 function emaSeries(cs,p){const k=2/(p+1);let e=null;return cs.map(c=>{e=e===null?c.c:c.c*k+e*(1-k);return e;});}
 function lastEMA(cs,p){const s=emaSeries(cs,p);return s[s.length-1];}
@@ -462,10 +490,18 @@ function drawChart(){
  for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,dec),plotW+4,y(p)+4);}
  labelBg(ctx,"↕価格ズーム",Math.max(4,plotW-92),14,"#ffd75e");
  if(priceZoom!==1||priceCenter!==null)labelBg(ctx,"価格手動中 ×"+fmt(priceZoom,1),4,14,"#ffd75e");
- if(ticker){const p=+ticker.last+OFFSET,yy=y(p);
-  if(yy>=0&&yy<=priceH){ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.6;ctx.setLineDash([4,4]);
-   ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();ctx.setLineDash([]);
-   labelBg(ctx,fmt(p,0),plotW+1,yy+3,"#ffd75e");}}
+ if(ticker&&Number.isFinite(+ticker.last)){const p=+ticker.last+OFFSET,yy=y(p);
+  const inRange=yy>=0&&yy<=priceH;
+  const cy=Math.max(9,Math.min(priceH-3,yy));
+  // 現在価格ラインは画面幅いっぱいに。過去表示で範囲外でも端に寄せて必ず見せる
+  ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.6;ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(plotW,cy);ctx.stroke();ctx.setLineDash([]);
+  const arrow=inRange?"":(yy<0?"▲":"▼");
+  // 価格軸側に固定ラベル（過去へスクロールしても消えない）
+  ctx.fillStyle="#ffd75e";ctx.fillRect(plotW,cy-8,padR,13);
+  ctx.fillStyle="#111";ctx.font="bold 9px sans-serif";
+  ctx.fillText(arrow+Math.round(p),plotW+2,cy+3);
+  labelBg(ctx,"現在 "+arrow+fmt(p),Math.max(4,plotW-92),Math.max(13,Math.min(priceH-3,cy-5)),"#ffd75e");}
  // time labels
  ctx.fillStyle="#aaa";ctx.font="9px sans-serif";
  [0,Math.floor(cs.length/2),cs.length-1].forEach(i=>{const d=new Date(cs[i].t);
@@ -610,6 +646,13 @@ setInterval(fetchCandles,5000);
 setInterval(fetchBook,5000);
 setInterval(fetchAux,30000);
 setInterval(fetchSpot,30000);
+// 止まっていないか見張り、画面復帰・通信復帰でも即再取得する
+setInterval(()=>{if(Date.now()-lastTickerOk>5000)fetchTicker();},3000);
+function resumeFetch(){fetchTicker();fetchCandles();fetchBook();}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeFetch();});
+window.addEventListener("pageshow",resumeFetch);
+window.addEventListener("online",resumeFetch);
+window.addEventListener("focus",()=>{if(Date.now()-lastTickerOk>3000)fetchTicker();});
 </script>
 </body>
 </html>

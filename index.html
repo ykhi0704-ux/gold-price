@@ -120,7 +120,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v7 / 更新ボタン・全画面RSI / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v8 / 現在価格は真ん中・右に余白 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -331,7 +331,8 @@ function drawChart(){
  ctx.clearRect(0,0,W,H);
  viewOffset=Math.max(0,Math.min(viewOffset,Math.max(0,candles.length-20)));
  const end=candles.length-viewOffset;
- const cs=candles.slice(Math.max(0,end-56),end);
+ const VIEW_BARS=40,FUTURE_BARS=40;
+ const cs=candles.slice(Math.max(0,end-VIEW_BARS),end);
  const off=end-cs.length;
  const ri=$("rangeInfo");
  if(ri&&cs.length){const f=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -347,7 +348,13 @@ function drawChart(){
  hi=center+range/2;lo=center-range/2;
  lastScale={hi,lo,center,range,priceH,plotW,W,H};
  const y=p=>priceH-(p-lo)/(hi-lo)*priceH;
- const x=i=>plotW*(i+0.5)/cs.length, cw=Math.max(3,plotW/cs.length*0.68);
+ const totalSlots=cs.length+FUTURE_BARS;
+ const x=i=>plotW*(i+0.5)/totalSlots, cw=Math.max(3,plotW/totalSlots*0.68);
+ const latestX=x(cs.length-1);
+ // 未来側の余白をうっすら区切る
+ ctx.fillStyle="rgba(255,255,255,.035)";ctx.fillRect(latestX+cw/2+2,0,plotW-latestX-cw/2-2,priceH);
+ ctx.strokeStyle="rgba(255,215,94,.35)";ctx.lineWidth=1;ctx.setLineDash([3,5]);
+ ctx.beginPath();ctx.moveTo(latestX+cw/2+2,0);ctx.lineTo(latestX+cw/2+2,priceH);ctx.stroke();ctx.setLineDash([]);
  // walls (bands under candles, labels later)
  for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
  for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
@@ -374,14 +381,17 @@ function drawChart(){
   const ser=emaSeries(all,p);ctx.strokeStyle=color;ctx.lineWidth=2.6;ctx.beginPath();let started=false,lastY=null;
   cs.forEach((c,i)=>{const yy=y(ser[off+i]);if(yy<0||yy>priceH){started=false;return;}
    if(!started){ctx.moveTo(x(i),yy);started=true;}else ctx.lineTo(x(i),yy);lastY=yy;});ctx.stroke();
-  if(lastY!==null)labelBg(ctx,name,Math.max(4,plotW-58),Math.max(13,Math.min(priceH-4,lastY-4)),color);}
+  if(lastY!==null){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(latestX,lastY);ctx.lineTo(plotW,lastY);ctx.stroke();ctx.restore();
+   labelBg(ctx,name,Math.min(plotW-58,latestX+10),Math.max(13,Math.min(priceH-4,lastY-4)),color);}}
  // trendline (thick, labelled)
  ctx.strokeStyle="#4dd0e1";ctx.lineWidth=4;ctx.beginPath();let tStarted=false,tLastY=null;
- cs.forEach((c,i)=>{const yy=y(trendlinePrice(c.t));
-  if(yy<-60||yy>priceH+60){tStarted=false;return;}
+ const stepMs=cs.length>1?cs[cs.length-1].t-cs[cs.length-2].t:0;
+ for(let i=0;i<totalSlots;i++){const t=i<cs.length?cs[i].t:cs[cs.length-1].t+stepMs*(i-cs.length+1);
+  const yy=y(trendlinePrice(t));
+  if(yy<-60||yy>priceH+60){tStarted=false;continue;}
   if(!tStarted){ctx.moveTo(x(i),yy);tStarted=true;}else ctx.lineTo(x(i),yy);
-  if(yy>=0&&yy<=priceH)tLastY=yy;});ctx.stroke();
- if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.max(4,plotW-118),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");
+  if(i===cs.length-1&&yy>=0&&yy<=priceH)tLastY=yy;}ctx.stroke();
+ if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(plotW-118,latestX+10),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");
  // fib lines ON TOP of everything, very thin, staggered labels
  const fibLevels=[0,0.236,0.382,0.5,0.618,0.7,0.786,1];
  fibLevels.forEach((p,idx)=>{
@@ -395,15 +405,15 @@ function drawChart(){
  const midP=ticker?+ticker.last+OFFSET:(hi+lo)/2;
  const nearest=(arr)=>arr.slice().sort((u,v)=>Math.abs((u.low+u.high)/2-midP)-Math.abs((v.low+v.high)/2-midP))[0];
  const bw=nearest(walls.buy),sw=nearest(walls.sell);
- if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.max(4,plotW-118),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
- if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.max(4,plotW-118),Math.max(13,y(sw.high)-4),"#ff7b7b");
+ if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(plotW-118,latestX+10),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
+ if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(plotW-118,latestX+10),Math.max(13,y(sw.high)-4),"#ff7b7b");
  // SAR dots (bigger, outlined)
  const sar=sarSeries(all);
  cs.forEach((c,i)=>{const yy=y(sar[off+i]);if(yy<0||yy>priceH)return;
   ctx.fillStyle="#ff9800";ctx.strokeStyle="#111";ctx.lineWidth=1;
   ctx.beginPath();ctx.arc(x(i),yy,3.4,0,7);ctx.fill();ctx.stroke();});
  if(cs.length){const yy=y(sar[off+cs.length-1]);
-  if(yy>=0&&yy<=priceH)labelBg(ctx,"SAR",Math.max(4,plotW-40),Math.max(13,Math.min(priceH-3,yy-8)),"#ff9800");}
+  if(yy>=0&&yy<=priceH)labelBg(ctx,"SAR",Math.min(plotW-40,latestX+10),Math.max(13,Math.min(priceH-3,yy-8)),"#ff9800");}
  // price axis (draggable strip: slide up = wider spacing, down = narrower)
  ctx.fillStyle="rgba(255,215,94,.10)";ctx.fillRect(plotW,0,padR,priceH);
  ctx.strokeStyle="rgba(255,215,94,.55)";ctx.lineWidth=1;
@@ -421,7 +431,7 @@ function drawChart(){
  // time labels
  ctx.fillStyle="#aaa";ctx.font="11px sans-serif";
  [0,Math.floor(cs.length/2),cs.length-1].forEach(i=>{const d=new Date(cs[i].t);
-  ctx.fillText(d.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}),Math.min(x(i),W-90),H-6);});
+  ctx.fillText(d.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}),Math.max(0,Math.min(x(i)-20,plotW-90)),H-6);});
 }
 $("tfBtns").addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||!b.dataset.tf)return;tf=b.dataset.tf;viewOffset=0;resetPriceScale();candles=historyCache[tf]||[];
@@ -435,8 +445,8 @@ $("fibReverse").onclick=()=>{fib.reversed=!fib.reversed;
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent="通知音 "+(soundOn?"オン":"オフ");};
 $("soundTest").onclick=()=>{soundOn=true;$("soundBtn").textContent="通知音 オン";lastBeep={};beep("test",false);showBanner("音テスト中。音が聞こえたら通知音は有効です。",true);};
 function shiftView(n){viewOffset=Math.max(0,Math.min(viewOffset+n,Math.max(0,candles.length-20)));drawChart();}
-$("pastBtn").onclick=()=>shiftView(28);
-$("futureBtn").onclick=()=>shiftView(-28);
+$("pastBtn").onclick=()=>shiftView(20);
+$("futureBtn").onclick=()=>shiftView(-20);
 $("latestBtn").onclick=()=>{viewOffset=0;resetPriceScale();drawChart();};
 $("priceAutoBtn").onclick=()=>{resetPriceScale();drawChart();};
 function setFullscreen(on){
@@ -483,7 +493,7 @@ document.addEventListener("fullscreenchange",()=>{
   // チャート本体: 横ドラッグで過去へ、上下ドラッグで価格帯をずらす（つかんで動かす向き）
   let changed=false;
   if(Math.abs(dx)>8){
-   const barsPerPx=56/Math.max(200,cv.clientWidth-64);
+   const barsPerPx=80/Math.max(200,cv.clientWidth-64);
    viewOffset=Math.max(0,Math.min(startOffset+Math.round(dx*barsPerPx),Math.max(0,candles.length-20)));
    changed=true;}
   if(Math.abs(dy)>8&&startCenter!==null&&startRange>0){

@@ -23,6 +23,7 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 #chart{touch-action:pan-y;cursor:grab}
 #chartCard.fs{position:fixed;inset:0;z-index:999;margin:0;border-radius:0;overflow:auto;background:#111;padding:10px}
 #chartCard.fs #chart{height:70dvh;min-height:0}
+#fsBtn{background:#f5c542;color:#111;border:2px solid #ffd75e;font-weight:800;font-size:16px;padding:10px 16px;margin-left:auto}
 #fsClose{display:none;background:#7a1010;border-color:#ff5555;font-weight:700}
 #chartCard.fs #fsClose{display:inline-block}
 .legend{font-size:12px;color:#ccc;display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
@@ -56,11 +57,12 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="row" id="tfBtns">
 <button data-tf="1m">1分</button><button data-tf="5m">5分</button><button data-tf="15m">15分</button>
 <button data-tf="1H">1時間</button><button data-tf="4H" class="on">4時間</button><button data-tf="1D">日足</button>
+<button id="fsBtn" type="button">⛶ 全画面</button>
 </div>
 <div id="trendInfo" class="small" style="margin:8px 0"></div>
 <div class="legend"><span><b style="color:#e0aaff">━ フィボ</b></span><span><b style="color:#ffd75e">━ 70%</b></span><span><b style="color:#4da3ff">━ EMA25</b></span><span><b style="color:#ff7eb6">━ EMA200</b></span><span><b style="color:#ff9800">● SAR</b></span><span><b style="color:#4dd0e1">━ 高値ライン</b></span><span><b style="color:#6db3ff">■ 買い壁</b></span><span><b style="color:#ff7b7b">■ 売り壁</b></span></div>
 <div class="row"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="fsClose">✕ 全画面を閉じる</button><span id="rangeInfo" class="small"></span></div>
-<div class="small">チャートを横にスワイプ／ドラッグで過去へ遡れます。長押し（またはダブルクリック）でチャート全画面、もう一度長押し・✕で戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
+<div class="small">チャートを横にスワイプ／ドラッグで過去へ遡れます。時間足の隣の「⛶ 全画面」ボタン（またはチャート長押し）でチャート全画面、もう一度押す・✕・Escで戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
 <div id="chartWrap"><canvas id="chart"></canvas></div>
 <div id="fibSummary" style="font-size:15px;margin:6px 0"></div>
 <div id="volInfo" class="small"></div>
@@ -105,7 +107,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v2 / フィボ表示修正・全画面・過去スクロール / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v3 / 全画面ボタン追加・フィボ表示・過去スクロール / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -392,8 +394,8 @@ function drawChart(){
   ctx.fillText(d.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}),Math.min(x(i),W-90),H-6);});
 }
 $("tfBtns").addEventListener("click",e=>{
- const b=e.target.closest("button");if(!b)return;tf=b.dataset.tf;viewOffset=0;candles=historyCache[tf]||[];
- document.querySelectorAll("#tfBtns button").forEach(x=>x.classList.toggle("on",x===b));
+ const b=e.target.closest("button");if(!b||!b.dataset.tf)return;tf=b.dataset.tf;viewOffset=0;candles=historyCache[tf]||[];
+ document.querySelectorAll("#tfBtns button[data-tf]").forEach(x=>x.classList.toggle("on",x===b));
  fetchCandles();
 });
 $("fibApply").onclick=()=>{fib.low=+$("fibLow").value;fib.high=+$("fibHigh").value;
@@ -408,14 +410,18 @@ $("futureBtn").onclick=()=>shiftView(-28);
 $("latestBtn").onclick=()=>{viewOffset=0;drawChart();};
 function setFullscreen(on){
  const card=$("chartCard");card.classList.toggle("fs",on);
+ $("fsBtn").textContent=on?"✕ 全画面を閉じる":"⛶ 全画面";
  if(on&&card.requestFullscreen){card.requestFullscreen().catch(()=>{});}
  if(!on&&document.fullscreenElement){document.exitFullscreen().catch(()=>{});}
  setTimeout(()=>{drawChart();updateRSI();},60);
 }
+$("fsBtn").onclick=()=>setFullscreen(!$("chartCard").classList.contains("fs"));
 $("fsClose").onclick=()=>setFullscreen(false);
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&$("chartCard").classList.contains("fs"))setFullscreen(false);});
 document.addEventListener("fullscreenchange",()=>{
  if(!document.fullscreenElement&&$("chartCard").classList.contains("fs")){
-  $("chartCard").classList.remove("fs");setTimeout(drawChart,60);}});
+  $("chartCard").classList.remove("fs");$("fsBtn").textContent="⛶ 全画面";setTimeout(drawChart,60);}});
 (function(){
  const cv=$("chart");let downX=0,downY=0,dragging=false,longTimer=null,startOffset=0,moved=false;
  cv.addEventListener("pointerdown",e=>{

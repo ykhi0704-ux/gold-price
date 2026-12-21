@@ -113,7 +113,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v4 / 価格ズーム・上下ドラッグ・全画面改善 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v5 / フィボ細線 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -344,7 +344,7 @@ function drawChart(){
  for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
  // fib sweet-zone band
  const a=fibPrice(0.618),b=fibPrice(0.786);
- ctx.fillStyle="rgba(199,146,255,.30)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));
+ ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));
  // volume + average line
  const maxVol=Math.max(...cs.map(c=>c.vol),1);
  cs.forEach((c,i)=>{const vh=c.vol/maxVol*volH;ctx.fillStyle=c.c>=c.o?"rgba(38,194,129,.9)":"rgba(255,85,85,.9)";
@@ -373,12 +373,12 @@ function drawChart(){
   if(!tStarted){ctx.moveTo(x(i),yy);tStarted=true;}else ctx.lineTo(x(i),yy);
   if(yy>=0&&yy<=priceH)tLastY=yy;});ctx.stroke();
  if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.max(4,plotW-118),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");
- // fib lines ON TOP of everything, thick and bright, staggered labels
+ // fib lines ON TOP of everything, very thin, staggered labels
  const fibLevels=[0,0.236,0.382,0.5,0.618,0.7,0.786,1];
  fibLevels.forEach((p,idx)=>{
   const price=fibPrice(p),yy=y(price);if(yy<0||yy>priceH)return;
   const is70=p===0.7;
-  ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?4:2.6;
+  ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1:0.7;
   ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
   const lx=(idx%2===0)?4:Math.min(120,plotW*0.42);
   labelBg(ctx,"フィボ "+(p*100).toFixed(1)+"% "+fmt(price),lx,Math.max(13,Math.min(priceH-3,yy-4)),is70?"#ffd75e":"#e0aaff");});

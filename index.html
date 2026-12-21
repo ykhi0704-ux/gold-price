@@ -122,7 +122,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v13 / 過去表示でも現在価格ラベル固定・再接続強化 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v14 / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -490,18 +490,38 @@ function drawChart(){
  for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,dec),plotW+4,y(p)+4);}
  labelBg(ctx,"↕価格ズーム",Math.max(4,plotW-92),14,"#ffd75e");
  if(priceZoom!==1||priceCenter!==null)labelBg(ctx,"価格手動中 ×"+fmt(priceZoom,1),4,14,"#ffd75e");
+ // 右余白（未来側）は残したまま、その上に延長線を最前面で描き直す（余白に潜り込ませない）
+ if(showBuiltin){ctx.save();ctx.beginPath();ctx.rect(latestX,0,plotW-latestX,priceH);ctx.clip();
+  fibLevels.forEach(p=>{const yy=y(fibPrice(p));if(yy<0||yy>priceH)return;const is70=p===0.7;
+   ctx.strokeStyle="rgba(0,0,0,.85)";ctx.lineWidth=(is70?1:0.7)+2.2;ctx.beginPath();ctx.moveTo(latestX,yy);ctx.lineTo(plotW,yy);ctx.stroke();
+   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1.4:1;ctx.beginPath();ctx.moveTo(latestX,yy);ctx.lineTo(plotW,yy);ctx.stroke();});
+  const step2=cs.length>1?cs[cs.length-1].t-cs[cs.length-2].t:0;
+  const tA=cs[cs.length-1].t,tB=tA+step2*FUTURE_BARS;
+  ctx.strokeStyle="rgba(0,0,0,.85)";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(latestX,y(trendlinePrice(tA)));ctx.lineTo(plotW,y(trendlinePrice(tB)));ctx.stroke();
+  ctx.strokeStyle="#4dd0e1";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(latestX,y(trendlinePrice(tA)));ctx.lineTo(plotW,y(trendlinePrice(tB)));ctx.stroke();
+  ctx.restore();
+  const ty=y(trendlinePrice(Date.now()));
+  if(ty>=0&&ty<=priceH)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(plotW-118,latestX+10),Math.max(13,Math.min(priceH-4,ty-6)),"#4dd0e1");}
+ if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(plotW-118,latestX+10),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
+ if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(plotW-118,latestX+10),Math.max(13,y(sw.high)-4),"#ff7b7b");
  if(ticker&&Number.isFinite(+ticker.last)){const p=+ticker.last+OFFSET,yy=y(p);
   const inRange=yy>=0&&yy<=priceH;
   const cy=Math.max(9,Math.min(priceH-3,yy));
   // 現在価格ラインは画面幅いっぱいに。過去表示で範囲外でも端に寄せて必ず見せる
-  ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.6;ctx.setLineDash([4,4]);
+  // 黒い縁取り＋金色破線で、余白の上でも現在価格ラインが消えないように最前面表示
+  ctx.strokeStyle="rgba(0,0,0,.9)";ctx.lineWidth=4.2;ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(plotW,cy);ctx.stroke();
+  ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;ctx.setLineDash([5,4]);
   ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(plotW,cy);ctx.stroke();ctx.setLineDash([]);
   const arrow=inRange?"":(yy<0?"▲":"▼");
   // 価格軸側に固定ラベル（過去へスクロールしても消えない）
   ctx.fillStyle="#ffd75e";ctx.fillRect(plotW,cy-8,padR,13);
   ctx.fillStyle="#111";ctx.font="bold 9px sans-serif";
   ctx.fillText(arrow+Math.round(p),plotW+2,cy+3);
-  labelBg(ctx,"現在 "+arrow+fmt(p),Math.max(4,plotW-92),Math.max(13,Math.min(priceH-3,cy-5)),"#ffd75e");}
+  const curTxt="現在 "+arrow+fmt(p);ctx.font="bold 10px sans-serif";const curW=ctx.measureText(curTxt).width;
+  const curX=Math.max(4,plotW-curW-10),curY=Math.max(14,Math.min(priceH-4,cy-6));
+  ctx.fillStyle="#111";ctx.fillRect(curX-4,curY-10,curW+8,14);
+  ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.4;ctx.strokeRect(curX-4,curY-10,curW+8,14);
+  ctx.fillStyle="#ffd75e";ctx.fillText(curTxt,curX,curY);}
  // time labels
  ctx.fillStyle="#aaa";ctx.font="9px sans-serif";
  [0,Math.floor(cs.length/2),cs.length-1].forEach(i=>{const d=new Date(cs[i].t);

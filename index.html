@@ -36,6 +36,7 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 #tfBtns .reloadBtn{margin-left:auto}
 #fsRsi{font-size:16px;padding:7px 12px;white-space:nowrap}
 #chartCard.fs #fsRsi{font-size:15px}
+#drawMenu{display:none;gap:6px;flex-wrap:wrap;margin:6px 0}#drawMenu.open{display:flex}#drawMenu button{padding:7px 10px;font-size:14px}#drawBtn.on{background:#7c3aed;color:#fff;border-color:#c4b5fd;font-weight:800}
 #fsClose{display:none;background:#7a1010;border-color:#ff5555;font-weight:700}
 #chartCard.fs #fsClose{display:inline-block}
 .legend{font-size:12px;color:#ccc;display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
@@ -74,7 +75,8 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </div>
 <div id="trendInfo" class="small fsHide" style="margin:8px 0"></div>
 <div class="legend fsHide"><span><b style="color:#e0aaff">━ フィボ</b></span><span><b style="color:#ffd75e">━ 70%</b></span><span><b style="color:#4da3ff">━ EMA25</b></span><span><b style="color:#ff7eb6">━ EMA200</b></span><span><b style="color:#ff9800">● SAR</b></span><span><b style="color:#4dd0e1">━ 高値ライン</b></span><span><b style="color:#6db3ff">■ 買い壁</b></span><span><b style="color:#ff7b7b">■ 売り壁</b></span></div>
-<div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="fsClose">✕ 全画面を閉じる</button><span id="fsRsi" class="badge">RSI(15分) ---</span><span id="rangeInfo" class="small"></span></div>
+<div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="drawBtn" type="button">✏️ 描画ツール</button><button id="fsClose">✕ 全画面を閉じる</button><span id="fsRsi" class="badge">RSI(15分) ---</span><span id="rangeInfo" class="small"></span></div>
+<div id="drawMenu"><button data-tool="parallel" type="button">平行線</button><button data-tool="hline" type="button">水平線</button><button data-tool="trend" type="button">トレンドライン</button><button data-tool="fib" type="button">フィボナッチ</button><button data-tool="erase" type="button">消しゴム</button><button id="drawClear" type="button">全消去</button><button data-tool="off" type="button">描画オフ</button><span id="drawHint" class="small"></span></div>
 <div class="small fsHide">チャートを横にスワイプ／ドラッグで過去へ、上下ドラッグで価格帯をずらせます。右端の価格表示を上下にスライドすると目盛り間隔が変わります（上へ＝広がる／拡大、下へ＝縮まる／縮小）。「最新に戻る」「↕ 価格自動」で自動表示に戻ります。時間足の隣の「⛶ 全画面」ボタン（またはチャート長押し）でチャート全画面、もう一度押す・✕・Escで戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
 <div id="chartWrap"><canvas id="chart"></canvas></div>
 <div id="fibSummary" style="font-size:15px;margin:6px 0"></div>
@@ -120,7 +122,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v9 / フィボ・価格の文字を小さく・価格バー半分 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v10 / 描画ツール追加 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -132,6 +134,35 @@ let fib={low:3644,high:3670.5,reversed:true};
 try{const s=JSON.parse(localStorage.getItem("goldFib")||"null");
  if(s&&Number.isFinite(s.low)&&Number.isFinite(s.high)&&s.high>s.low&&s.high-s.low<500)fib={low:s.low,high:s.high,reversed:s.reversed!==false};}catch(e){}
 let viewOffset=0;const historyCache={},historyLoaded={};
+let drawTool=null,drawPreview=null,drawings=[];
+try{drawings=JSON.parse(localStorage.getItem("goldDrawings")||"[]");if(!Array.isArray(drawings))drawings=[];}catch(e){drawings=[];}
+function saveDrawings(){try{localStorage.setItem("goldDrawings",JSON.stringify(drawings));}catch(e){}}
+function ptToXY(t,price){if(!lastScale||!lastScale.step)return null;
+ const idx=(t-lastScale.t0)/lastScale.step;
+ return{x:lastScale.plotW*(idx+0.5)/lastScale.totalSlots,
+        y:lastScale.priceH-(price-lastScale.lo)/(lastScale.hi-lastScale.lo)*lastScale.priceH};}
+function xyToPt(x,y){if(!lastScale||!lastScale.step)return null;
+ const idx=x/lastScale.plotW*lastScale.totalSlots-0.5;
+ return{t:lastScale.t0+idx*lastScale.step,
+        p:lastScale.lo+(lastScale.priceH-y)/lastScale.priceH*(lastScale.hi-lastScale.lo)};}
+function drawOne(ctx,d,preview){
+ ctx.save();ctx.lineWidth=1.6;ctx.globalAlpha=preview?0.75:1;
+ const seg=(a,b,color,dash)=>{if(!a||!b)return;ctx.strokeStyle=color;ctx.setLineDash(dash||[]);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);};
+ const A=ptToXY(d.t1,d.p1),B=ptToXY(d.t2,d.p2);
+ if(d.type==="hline"){const yy=A?A.y:0;seg({x:0,y:yy},{x:lastScale.plotW,y:yy},"#ffd75e");
+  labelBg(ctx,fmt(d.p1),4,Math.max(10,yy-3),"#ffd75e");}
+ else if(d.type==="trend"){seg(A,B,"#4dd0e1");}
+ else if(d.type==="parallel"){seg(A,B,"#ff7eb6");
+  const dp=d.dp||0;seg(ptToXY(d.t1,d.p1+dp),ptToXY(d.t2,d.p2+dp),"#ff7eb6");}
+ else if(d.type==="fib"){seg(A,B,"#888",[3,4]);
+  [0,0.236,0.382,0.5,0.618,0.7,0.786,1].forEach(r=>{
+   const price=d.p1+(d.p2-d.p1)*r,pt=ptToXY(d.t1,price);if(!pt)return;
+   const x1=Math.min(A.x,B.x),x2=Math.max(A.x,B.x);
+   seg({x:x1,y:pt.y},{x:Math.max(x2,lastScale.plotW),y:pt.y},r===0.7?"#ffd75e":"#e0aaff");
+   labelBg(ctx,(r*100).toFixed(1)+"% "+fmt(price),Math.max(4,x1),Math.max(10,pt.y-3),r===0.7?"#ffd75e":"#e0aaff");});}
+ ctx.restore();
+}
 let priceZoom=1,priceCenter=null,lastScale=null;
 function resetPriceScale(){priceZoom=1;priceCenter=null;}
 document.getElementById("fibLow").value=fib.low;
@@ -346,7 +377,7 @@ function drawChart(){
  const range=baseRange/priceZoom;
  const center=(priceCenter===null?baseCenter:priceCenter);
  hi=center+range/2;lo=center-range/2;
- lastScale={hi,lo,center,range,priceH,plotW,W,H};
+ lastScale={hi,lo,center,range,priceH,plotW,W,H,t0:cs.length?cs[0].t:0,step:cs.length>1?cs[1].t-cs[0].t:3600000,totalSlots:cs.length+40};
  const y=p=>priceH-(p-lo)/(hi-lo)*priceH;
  const totalSlots=cs.length+FUTURE_BARS;
  const x=i=>plotW*(i+0.5)/totalSlots, cw=Math.max(3,plotW/totalSlots*0.68);
@@ -414,6 +445,8 @@ function drawChart(){
   ctx.beginPath();ctx.arc(x(i),yy,3.4,0,7);ctx.fill();ctx.stroke();});
  if(cs.length){const yy=y(sar[off+cs.length-1]);
   if(yy>=0&&yy<=priceH)labelBg(ctx,"SAR",Math.min(plotW-40,latestX+10),Math.max(13,Math.min(priceH-3,yy-8)),"#ff9800");}
+ drawings.forEach(d=>drawOne(ctx,d,false));
+ if(drawPreview)drawOne(ctx,drawPreview,true);
  // price axis (draggable strip: slide up = wider spacing, down = narrower)
  ctx.fillStyle="rgba(255,215,94,.10)";ctx.fillRect(plotW,0,padR,priceH);
  ctx.strokeStyle="rgba(255,215,94,.55)";ctx.lineWidth=1;
@@ -465,7 +498,7 @@ document.addEventListener("fullscreenchange",()=>{
   $("chartCard").classList.remove("fs");$("fsBtn").textContent="⛶ 全画面";setTimeout(drawChart,60);}});
 (function(){
  const cv=$("chart");let downX=0,downY=0,dragging=false,longTimer=null,startOffset=0,moved=false;
- let axisDrag=false,startZoom=1,startCenter=null,startRange=0,startPriceH=1;
+ let axisDrag=false,startZoom=1,startCenter=null,startRange=0,startPriceH=1,drawStart=null;
  cv.addEventListener("pointerdown",e=>{
   downX=e.clientX;downY=e.clientY;dragging=true;moved=false;startOffset=viewOffset;
   const rect=cv.getBoundingClientRect();
@@ -478,10 +511,20 @@ document.addEventListener("fullscreenchange",()=>{
   startPriceH=lastScale?lastScale.priceH:1;
   try{cv.setPointerCapture(e.pointerId);}catch(err){}
   clearTimeout(longTimer);
+  if(drawTool){drawStart=xyToPt(Math.min(localX,lastScale?lastScale.plotW:localX),e.clientY-rect.top);
+   if(drawTool==="hline"&&drawStart){drawPreview={type:"hline",t1:drawStart.t,p1:drawStart.p,t2:drawStart.t,p2:drawStart.p};drawChart();}
+   return;}
   longTimer=setTimeout(()=>{if(!moved)setFullscreen(!$("chartCard").classList.contains("fs"));},600);
  });
  cv.addEventListener("pointermove",e=>{
   if(!dragging)return;const dx=e.clientX-downX,dy=e.clientY-downY;
+  if(drawTool&&drawStart){const rect=cv.getBoundingClientRect();
+   const cur=xyToPt(Math.min(e.clientX-rect.left,lastScale?lastScale.plotW:0),e.clientY-rect.top);
+   if(cur){if(drawTool==="hline")drawPreview={type:"hline",t1:drawStart.t,p1:cur.p,t2:cur.t,p2:cur.p};
+    else if(drawTool!=="erase")drawPreview={type:drawTool,t1:drawStart.t,p1:drawStart.p,t2:cur.t,p2:cur.p,
+     dp:drawTool==="parallel"?(lastScale?(lastScale.hi-lastScale.lo)*0.06:5):0};
+    drawChart();}
+   return;}
   if(Math.abs(dx)>8||Math.abs(dy)>8){moved=true;clearTimeout(longTimer);}
   if(!moved)return;
   if(axisDrag){
@@ -501,12 +544,54 @@ document.addEventListener("fullscreenchange",()=>{
    changed=true;}
   if(changed)drawChart();
  });
- const endDrag=()=>{dragging=false;axisDrag=false;clearTimeout(longTimer);};
+ const endDrag=e=>{
+  if(drawTool&&drawStart&&e&&e.clientX!==undefined){
+   const rect=cv.getBoundingClientRect();
+   const cur=xyToPt(Math.min(e.clientX-rect.left,lastScale?lastScale.plotW:0),e.clientY-rect.top);
+   const movedPx=Math.hypot(e.clientX-downX,e.clientY-downY);
+   if(drawTool==="erase"&&cur){eraseNear(e.clientX-rect.left,e.clientY-rect.top);}
+   else if(drawTool==="hline"&&cur){drawings.push({type:"hline",t1:cur.t,p1:cur.p,t2:cur.t,p2:cur.p});saveDrawings();}
+   else if(cur&&movedPx>8){drawings.push({type:drawTool,t1:drawStart.t,p1:drawStart.p,t2:cur.t,p2:cur.p,
+     dp:drawTool==="parallel"?(lastScale?(lastScale.hi-lastScale.lo)*0.06:5):0});saveDrawings();}
+   drawPreview=null;drawStart=null;drawChart();
+  }
+  dragging=false;axisDrag=false;clearTimeout(longTimer);};
+ function eraseNear(px,py){
+  const distSeg=(a,b)=>{if(!a||!b)return 1e9;const vx=b.x-a.x,vy=b.y-a.y;
+   const tt=Math.max(0,Math.min(1,((px-a.x)*vx+(py-a.y)*vy)/((vx*vx+vy*vy)||1)));
+   return Math.hypot(px-(a.x+vx*tt),py-(a.y+vy*tt));};
+  let best=-1,bestD=24;
+  drawings.forEach((d,i)=>{let dd=1e9;const A=ptToXY(d.t1,d.p1),B=ptToXY(d.t2,d.p2);
+   if(d.type==="hline")dd=A?Math.abs(py-A.y):1e9;
+   else if(d.type==="parallel")dd=Math.min(distSeg(A,B),distSeg(ptToXY(d.t1,d.p1+(d.dp||0)),ptToXY(d.t2,d.p2+(d.dp||0))));
+   else if(d.type==="fib"){[0,0.236,0.382,0.5,0.618,0.7,0.786,1].forEach(r=>{
+     const pt=ptToXY(d.t1,d.p1+(d.p2-d.p1)*r);if(pt)dd=Math.min(dd,Math.abs(py-pt.y));});}
+   else dd=distSeg(A,B);
+   if(dd<bestD){bestD=dd;best=i;}});
+  if(best>=0){drawings.splice(best,1);saveDrawings();}
+ }
  cv.addEventListener("pointerup",endDrag);
  cv.addEventListener("pointercancel",endDrag);
- cv.addEventListener("dblclick",()=>setFullscreen(!$("chartCard").classList.contains("fs")));
+ cv.addEventListener("dblclick",()=>{if(!drawTool)setFullscreen(!$("chartCard").classList.contains("fs"));});
  cv.addEventListener("contextmenu",e=>e.preventDefault());
 })();
+const TOOL_NAMES={parallel:"平行線",hline:"水平線",trend:"トレンドライン",fib:"フィボナッチ",erase:"消しゴム"};
+$("drawBtn").onclick=()=>$("drawMenu").classList.toggle("open");
+$("drawMenu").addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.id==="drawClear"){drawings=[];saveDrawings();drawChart();$("drawHint").textContent="全部消しました";return;}
+ const tool=b.dataset.tool;if(!tool)return;
+ drawTool=tool==="off"?null:tool;drawPreview=null;
+ $("drawBtn").textContent=drawTool?"✏️ 描画: "+TOOL_NAMES[drawTool]:"✏️ 描画ツール";
+ $("drawBtn").classList.toggle("on",!!drawTool);
+ document.querySelectorAll("#drawMenu button[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool===tool));
+ $("drawHint").textContent=!drawTool?"描画オフ（通常ドラッグ）":
+  drawTool==="hline"?"チャートをタップで水平線":
+  drawTool==="erase"?"消したい線をタップ":
+  "チャートをドラッグで描く（2点指定）";
+ if(!drawTool)$("drawMenu").classList.remove("open");
+ drawChart();
+});
 window.addEventListener("resize",()=>{drawChart();updateRSI();});
 updateFibInfo();
 fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();

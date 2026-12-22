@@ -43,6 +43,10 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 .legend b{font-weight:700}
 #chartWrap.glowUp{box-shadow:0 0 24px 6px rgba(60,140,255,.9)}
 #chartWrap.glowDown{box-shadow:0 0 24px 6px rgba(255,60,60,.9)}
+#wallArrow{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;font-size:46px;font-weight:900;line-height:1.15;padding:6px 26px;border-radius:16px;border:3px solid #fff;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7);box-shadow:0 4px 18px rgba(0,0,0,.65);white-space:nowrap}
+#wallArrow.down{display:block;background:rgba(190,20,20,.92)}
+#wallArrow.up{display:block;background:rgba(20,90,200,.92)}
+#wallArrow small{display:block;font-size:14px;font-weight:700;text-align:center}
 canvas{width:100%;display:block}
 #chart{height:64vh;min-height:440px}
 #rsiChart{height:90px}
@@ -78,7 +82,8 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="row navRow"><button id="pastBtn">◀ 過去へ</button><button id="latestBtn">最新に戻る</button><button id="futureBtn">未来へ ▶</button><button id="priceAutoBtn">↕ 価格自動</button><button id="drawBtn" type="button">✏️ 描画ツール</button><button id="fsClose">✕ 全画面を閉じる</button><span id="fsRsi" class="badge">RSI(15分) ---</span><span id="rangeInfo" class="small"></span></div>
 <div id="drawMenu"><button data-tool="parallel" type="button">平行線</button><button data-tool="hline" type="button">水平線</button><button data-tool="trend" type="button">トレンドライン</button><button data-tool="fib" type="button">フィボナッチ</button><button data-tool="erase" type="button">消しゴム</button><button id="drawClear" type="button">全消去</button><button id="builtinToggle" type="button">フィボ・高値ライン表示</button><button data-tool="off" type="button">描画オフ</button><span id="drawHint" class="small"></span></div>
 <div class="small fsHide">チャートを横にスワイプ／ドラッグで過去へ、上下ドラッグで価格帯をずらせます。右端の価格表示を上下にスライドすると目盛り間隔が変わります（上へ＝広がる／拡大、下へ＝縮まる／縮小）。「最新に戻る」「↕ 価格自動」で自動表示に戻ります。時間足の隣の「⛶ 全画面」ボタン（またはチャート長押し）でチャート全画面、もう一度押す・✕・Escで戻ります。取得範囲の目安: 1分足約2日分、5分足以降は約1週間以上。</div>
-<div id="chartWrap"><canvas id="chart"></canvas></div>
+<div id="chartWrap"><canvas id="chart"></canvas><div id="wallArrow" aria-live="polite"></div></div>
+<div id="wallStatus" class="small fsHide" style="margin:4px 0">壁タッチ矢印：売り壁に当たったら「▼ 下」、買い壁に当たったら「▲ 上」が出ます。</div>
 <div id="fibSummary" style="font-size:15px;margin:6px 0"></div>
 <div id="volInfo" class="small"></div>
 <div id="sarInfo" class="small"></div>
@@ -122,7 +127,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v14 / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v15 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -203,6 +208,7 @@ async function fetchTicker(){
   try{if(candles.length){const lc=candles[candles.length-1];
    if(Date.now()-lc.t<(TF_MS[tf]||3600000)*1.5){lc.c=last;lc.h=Math.max(lc.h,last);lc.l=Math.min(lc.l,last);}}}catch(e){}
   try{checkTrendline(last);}catch(e){}
+  try{updateWallArrow();}catch(e){}
   try{drawChart();}catch(e){}
   try{if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}}catch(e){}
  }catch(e){
@@ -249,7 +255,7 @@ async function fetchAux(){
 }
 async function fetchBook(){
  if(bookBusy)return;bookBusy=true;
- try{const d=await getJSON(API+"books?instId="+INST+"&sz=200");book=d.data&&d.data[0];if(book){updateBook();drawChart();}}catch(e){}
+ try{const d=await getJSON(API+"books?instId="+INST+"&sz=200");book=d.data&&d.data[0];if(book){updateBook();try{updateWallArrow();}catch(e){}drawChart();}}catch(e){}
  finally{bookBusy=false;}
 }
 function emaSeries(cs,p){const k=2/(p+1);let e=null;return cs.map(c=>{e=e===null?c.c:c.c*k+e*(1-k);return e;});}
@@ -346,6 +352,40 @@ function updateBook(){
   }
   prevBookTotals=totals;prevBookTime=now;
  }else if(!prevBookTotals){prevBookTotals=totals;prevBookTime=now;}
+}
+// wall-touch-arrow-v1: 現在価格（-5ドル補正済み）が最寄りの壁帯に入ったら大きな矢印を出す
+function updateWallArrow(){
+ const el=$("wallArrow"),st=$("wallStatus");if(!el)return;
+ if(!ticker||!Number.isFinite(+ticker.last)||(!walls.buy.length&&!walls.sell.length)){
+  el.className="";el.innerHTML="";return;}
+ const price=+ticker.last+OFFSET;
+ const nearestWall=arr=>arr.slice().sort((u,v)=>
+  Math.abs((u.low+u.high)/2-price)-Math.abs((v.low+v.high)/2-price))[0];
+ const bw=nearestWall(walls.buy),sw=nearestWall(walls.sell);
+ // 帯の中に入ったときだけ「当たった」とみなす（帯を突き抜けた場合は出さない）
+ const sellHit=!!(sw&&price>=sw.low&&price<=sw.high);
+ const buyHit=!!(bw&&price<=bw.high&&price>=bw.low);
+ let dir=null,wall=null;
+ if(sellHit&&buyHit){
+  // 両方に当たっているときは、帯へ深く入っている方を優先（同点なら数量の多い方）
+  const sellPen=price-sw.low,buyPen=bw.high-price;
+  if(sellPen>buyPen||(sellPen===buyPen&&sw.qty>=bw.qty)){dir="down";wall=sw;}
+  else{dir="up";wall=bw;}
+ }else if(sellHit){dir="down";wall=sw;}
+ else if(buyHit){dir="up";wall=bw;}
+ if(dir==="down"){
+  el.className="down";
+  el.innerHTML=`▼ 下<small>売り壁 ${fmt(wall.low,0)}〜${fmt(wall.high,0)} にタッチ（現在 ${fmt(price)}）</small>`;
+ }else if(dir==="up"){
+  el.className="up";
+  el.innerHTML=`▲ 上<small>買い壁 ${fmt(wall.low,0)}〜${fmt(wall.high,0)} にタッチ（現在 ${fmt(price)}）</small>`;
+ }else{el.className="";el.innerHTML="";}
+ if(st){
+  const parts=[];
+  if(sw)parts.push(price<sw.low?`売り壁 ${fmt(sw.low,0)}〜${fmt(sw.high,0)} まであと ${fmt(sw.low-price)}ドル`:`売り壁 ${fmt(sw.low,0)}〜${fmt(sw.high,0)}`);
+  if(bw)parts.push(price>bw.high?`買い壁 ${fmt(bw.low,0)}〜${fmt(bw.high,0)} まであと ${fmt(price-bw.high)}ドル`:`買い壁 ${fmt(bw.low,0)}〜${fmt(bw.high,0)}`);
+  st.textContent="壁タッチ矢印："+(dir?(dir==="down"?"▼ 下（売り壁タッチ中）":"▲ 上（買い壁タッチ中）"):"待機中")+(parts.length?"　"+parts.join("　"):"");
+ }
 }
 function updateRSI(){
  const s=rsiSeries(candles15);const v=s[s.length-1];

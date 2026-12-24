@@ -56,6 +56,18 @@ canvas{width:100%;display:block}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:4px;text-align:right}td:first-child,th:first-child{text-align:left}
 .bar{height:10px;background:#333;border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%}
 h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-radius:8px;padding:2px 8px;font-weight:700;font-size:13px}
+#eaPanel{border:2px solid #f5c542}
+.eaGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:560px){.eaGrid{grid-template-columns:1fr}}
+.eaBox{background:#141416;border:1px solid #444;border-radius:10px;padding:8px}
+.eaBox h3{margin:0 0 6px;font-size:16px}
+.eaRow{font-size:15px;line-height:1.55;padding:4px 0;border-top:1px solid #2c2c2e}
+.eaRow:first-of-type{border-top:0}
+.eaRow b{font-size:17px}
+.eaTouch{background:#7a1010;border-radius:8px;padding:2px 8px;font-weight:800;color:#fff}
+#trendSign{display:none;font-size:22px;font-weight:900;text-align:center;padding:10px;border-radius:12px;margin:8px 0;color:#fff}
+#trendSign.up{display:block;background:#145c2b;border:2px solid #4ade80}
+#trendSign.down{display:block;background:#7a1010;border:2px solid #ff5555}
 </style>
 </head>
 <body>
@@ -68,6 +80,18 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div id="tickerInfo" class="small">読み込み中…</div>
 <div id="spotInfo" class="small"></div>
 <div class="small">取得元: OKX公開データ（XAU-USDT-SWAP）。Vantage/XS/BingXの価格とは数ドルずれることがあります。全価格マイナス5ドル補正表示。1秒更新。</div>
+</section>
+
+<section class="card" id="eaPanel">
+<h2>EA条件（最良）エントリー候補とトレンド転換</h2>
+<div class="small">15分足・反応3回以上の帯タッチでエントリー／損切り5ドル／含み益10ドルで建値移動／1分足直近10本ブレイクでトレンド転換決済／損切り後4時間待って再入／金曜は新規なし。全価格マイナス5ドル補正。</div>
+<div id="eaFriday" style="font-weight:800;margin:6px 0"></div>
+<div class="eaGrid">
+<div class="eaBox"><h3 style="color:#ff7eb6">▼ 売り候補（抵抗帯）近い順</h3><div id="eaSell">計算中…</div></div>
+<div class="eaBox"><h3 style="color:#2dd4bf">▲ 買い候補（支持帯）近い順</h3><div id="eaBuy">計算中…</div></div>
+</div>
+<div id="trendSign" aria-live="polite"></div>
+<div class="eaBox" style="margin-top:8px"><h3>トレンド転換ライン（1分足・直近10本）</h3><div id="eaTrend">計算中…</div></div>
 </section>
 
 <section class="card" id="chartCard">
@@ -128,13 +152,13 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v16 / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v17 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
 const OFFSET=-5, INST="XAU-USDT-SWAP";
 const API="https://www.okx.com/api/v5/market/";
-let tf="4H", candles=[], candles15=[], candles5=[], ticker=null, book=null, walls={buy:[],sell:[]};
+let tf="4H", candles=[], candles15=[], candles5=[], candles1m=[], ticker=null, book=null, walls={buy:[],sell:[]};
 let emaGuide={}, soundOn=true, audioCtx=null, lastBeep={}, prevBookTotals=null, prevBookTime=0;
 let fib={low:3644,high:3670.5,reversed:true};
 try{const s=JSON.parse(localStorage.getItem("goldFib")||"null");
@@ -210,6 +234,7 @@ async function fetchTicker(){
    if(Date.now()-lc.t<(TF_MS[tf]||3600000)*1.5){lc.c=last;lc.h=Math.max(lc.h,last);lc.l=Math.min(lc.l,last);}}}catch(e){}
   try{checkTrendline(last);}catch(e){}
   try{updateWallArrow();}catch(e){}
+  try{updateEAPanel();}catch(e){}
   try{drawChart();}catch(e){}
   try{if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}}catch(e){}
  }catch(e){
@@ -434,7 +459,7 @@ function computeZones(){
  const latest=conf[conf.length-1].t;
  const bars=conf.filter(c=>c.t>=latest-14*86400000);
  zones={res:clusterZones(swingPoints(bars,"high")),sup:clusterZones(swingPoints(bars,"low"))};
- updateZoneStatus();drawChart();
+ updateZoneStatus();try{updateEAPanel();}catch(e){}drawChart();
 }
 async function fetchZones(){
  if(zonesBusy)return;zonesBusy=true;
@@ -484,6 +509,52 @@ function updateZoneStatus(){
  }else{
   el.textContent="支持帯・抵抗帯（直前14日・15分足）"+(parts.length?"　近い帯："+parts.join("　"):"")+"　板の壁との重なり：なし";
  }
+}
+// ea-panel-v1: EA最良条件の表示（反応3回以上の帯が候補、1分足直近10本ブレイクが転換サイン）
+function updateEAPanel(){
+ const sellEl=$("eaSell"),buyEl=$("eaBuy"),trendEl=$("eaTrend"),signEl=$("trendSign"),friEl=$("eaFriday");
+ if(!sellEl||!buyEl||!trendEl)return;
+ const price=ticker?+ticker.last+OFFSET:NaN;
+ const wd=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Tokyo",weekday:"short"}).format(new Date());
+ if(friEl)friEl.innerHTML=wd==="Fri"?"⚠ 今日は金曜：EAは新規エントリーなし（保有中は通常決済）":"";
+ const rowSell=z=>{
+  const entry=z.low,dist=entry-price,touch=price>=z.low&&price<=z.high;
+  return `<div class="eaRow"><b>${fmt(z.low,1)}〜${fmt(z.high,1)}</b>（反応${z.reactions}回）<br>`+
+   (touch?`<span class="eaTouch">タッチ中！売りエントリー価格 ${fmt(entry,1)}</span>`:`あと <b>${fmt(Math.max(dist,0),1)}ドル</b> 上がったら売り（入口 ${fmt(entry,1)}）`)+
+   `<br><span class="small">損切り ${fmt(entry+5,1)}／含み益10ドル到達 ${fmt(entry-10,1)} で建値移動→転換決済</span></div>`;};
+ const rowBuy=z=>{
+  const entry=z.high,dist=price-entry,touch=price>=z.low&&price<=z.high;
+  return `<div class="eaRow"><b>${fmt(z.low,1)}〜${fmt(z.high,1)}</b>（反応${z.reactions}回）<br>`+
+   (touch?`<span class="eaTouch">タッチ中！買いエントリー価格 ${fmt(entry,1)}</span>`:`あと <b>${fmt(Math.max(dist,0),1)}ドル</b> 下がったら買い（入口 ${fmt(entry,1)}）`)+
+   `<br><span class="small">損切り ${fmt(entry-5,1)}／含み益10ドル到達 ${fmt(entry+10,1)} で建値移動→転換決済</span></div>`;};
+ if(Number.isFinite(price)&&(zones.res.length||zones.sup.length)){
+  const sells=zones.res.filter(z=>z.reactions>=3&&z.high>=price).sort((a,b)=>a.low-b.low).slice(0,3);
+  const buys=zones.sup.filter(z=>z.reactions>=3&&z.low<=price).sort((a,b)=>b.high-a.high).slice(0,3);
+  sellEl.innerHTML=sells.length?sells.map(rowSell).join(""):"反応3回以上の抵抗帯が上にありません";
+  buyEl.innerHTML=buys.length?buys.map(rowBuy).join(""):"反応3回以上の支持帯が下にありません";
+ }
+ const conf=candles1m.filter(c=>c.confirm);
+ if(conf.length>=12){
+  const last=conf[conf.length-1],prev=conf.slice(-11,-1);
+  const hi=Math.max(...prev.map(c=>c.h)),lo=Math.min(...prev.map(c=>c.l));
+  const upBreak=last.c>hi,downBreak=last.c<lo;
+  if(signEl){
+   if(upBreak){signEl.className="up";signEl.textContent=`🔔 トレンド転換（上）！1分足終値 ${fmt(last.c,1)} が直近10本高値 ${fmt(hi,1)} を上抜け＝売りポジション決済サイン`;}
+   else if(downBreak){signEl.className="down";signEl.textContent=`🔔 トレンド転換（下）！1分足終値 ${fmt(last.c,1)} が直近10本安値 ${fmt(lo,1)} を下抜け＝買いポジション決済サイン`;}
+   else{signEl.className="";signEl.textContent="";}
+  }
+  trendEl.innerHTML=
+   `<div class="eaRow">上抜けライン（直近10本高値）<b>${fmt(hi,1)}</b>`+(Number.isFinite(price)?`　現在価格まであと <b>${fmt(hi-price,1)}ドル</b>`:"")+`<br><span class="small">1分足終値がこれを超えたら上へトレンド転換（売りの決済サイン）</span></div>`+
+   `<div class="eaRow">下抜けライン（直近10本安値）<b>${fmt(lo,1)}</b>`+(Number.isFinite(price)?`　現在価格まであと <b>${fmt(price-lo,1)}ドル</b>`:"")+`<br><span class="small">1分足終値がこれを割ったら下へトレンド転換（買いの決済サイン）</span></div>`+
+   `<div class="small">直近の確定1分足終値 ${fmt(last.c,1)}（${new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})}）</div>`;
+ }
+}
+let trendBusy=false;
+async function fetchTrend1m(){
+ if(trendBusy)return;trendBusy=true;
+ try{candles1m=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=1m&limit=30"));updateEAPanel();}
+ catch(e){}
+ finally{trendBusy=false;}
 }
 function updateRSI(){
  const s=rsiSeries(candles15);const v=s[s.length-1];
@@ -834,8 +905,9 @@ $("drawMenu").addEventListener("click",e=>{
 saveShowBuiltin();
 window.addEventListener("resize",()=>{drawChart();updateRSI();});
 updateFibInfo();
-fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();fetchZones();
+fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();fetchZones();fetchTrend1m();
 setInterval(fetchTicker,1000);
+setInterval(fetchTrend1m,10000);
 setInterval(fetchCandles,5000);
 setInterval(fetchBook,5000);
 setInterval(fetchAux,30000);

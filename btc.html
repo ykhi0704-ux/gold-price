@@ -69,8 +69,11 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 #trendSign.up{display:block;background:#145c2b;border:2px solid #4ade80}
 #trendSign.down{display:block;background:#7a1010;border:2px solid #ff5555}
 #entryHero{border:2px solid #f7931a}
-.entryBig{font-size:30px;font-weight:900;line-height:1.35}
-.entryBig .num{font-size:40px;color:#ffd75e}
+.condGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:560px){.condGrid{grid-template-columns:1fr}}
+.condBox{border:1px solid #555;border-radius:10px;padding:8px}
+.condBox h3{margin:0 0 4px;font-size:18px}
+.entryBig{font-size:24px;font-weight:900;line-height:1.35}
+.entryBig .num{font-size:34px;color:#ffd75e}
 @media(max-width:560px){.entryBig{font-size:22px}.entryBig .num{font-size:32px}}
 </style>
 </head>
@@ -87,20 +90,33 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </section>
 
 <section class="card" id="entryHero">
-<h2>今日のエントリーポイント</h2>
-<div class="entryBig" style="color:#2dd4bf">ロング エントリーポイント <span class="num" id="entryLong">---</span>ドル</div>
-<div class="entryBig" style="color:#ff7eb6">ショート エントリーポイント <span class="num" id="entryShort">---</span>ドル</div>
-<div id="entryHeroInfo" class="small">計算中…（反応4回以上の帯の入口・近い順の先頭）</div>
+<h2>今日のエントリーポイント（条件1・条件2）</h2>
+<div class="condGrid">
+<div class="condBox"><h3>条件1（反応4回以上・利確1250／損切り225）</h3>
+<div class="entryBig" style="color:#2dd4bf">ロング <span class="num" id="entryLong">---</span>ドル</div>
+<div class="entryBig" style="color:#ff7eb6">ショート <span class="num" id="entryShort">---</span>ドル</div>
+<div id="entryHeroInfo" class="small">計算中…</div></div>
+<div class="condBox"><h3>条件2（反応3回以上・利確400／損切り300）</h3>
+<div class="entryBig" style="color:#2dd4bf">ロング <span class="num" id="entryLong2">---</span>ドル</div>
+<div class="entryBig" style="color:#ff7eb6">ショート <span class="num" id="entryShort2">---</span>ドル</div>
+<div id="entryHeroInfo2" class="small">計算中…</div></div>
+</div>
 </section>
 
 <section class="card" id="eaPanel">
 <h2>EA条件 エントリー候補とEMAフィルター</h2>
-<div class="small">15分足・反応4回以上の帯（帯幅90ドル）タッチでエントリー／接近155ドル（直前15分足終値が入口から155ドル以上離れていること）／利確1250ドル／損切り225ドル／エントリーは日本時間12〜24時／1時間足EMAフィルター（強い逆トレンド時は見送り・EMA200乖離1000ドル以内）。価格補正なし。</div>
+<div class="small">共通：15分足帯（帯幅90ドル）タッチ／接近155ドル／1時間足EMA強い逆トレンド時は見送り。条件1：反応4回以上・利確1250／損切り225・12〜24時・EMA200乖離1000以内。条件2：反応3回以上・利確400／損切り300・24時間・乖離制限なし。価格補正なし。</div>
 <div id="eaFriday" style="font-weight:800;margin:6px 0"></div>
 <div id="eaEma" class="eaBox" style="margin-bottom:8px">EMAフィルター状態：計算中…</div>
+<h3>条件1（反応4回以上）</h3>
 <div class="eaGrid">
-<div class="eaBox"><h3 style="color:#ff7eb6">▼ 売り候補（抵抗帯）近い順</h3><div id="eaSell">計算中…</div></div>
-<div class="eaBox"><h3 style="color:#2dd4bf">▲ 買い候補（支持帯）近い順</h3><div id="eaBuy">計算中…</div></div>
+<div class="eaBox"><h3 style="color:#ff7eb6">▼ 条件1 売り候補</h3><div id="eaSell">計算中…</div></div>
+<div class="eaBox"><h3 style="color:#2dd4bf">▲ 条件1 買い候補</h3><div id="eaBuy">計算中…</div></div>
+</div>
+<h3 style="margin-top:10px">条件2（反応3回以上）</h3>
+<div class="eaGrid">
+<div class="eaBox"><h3 style="color:#ff7eb6">▼ 条件2 売り候補</h3><div id="eaSell2">計算中…</div></div>
+<div class="eaBox"><h3 style="color:#2dd4bf">▲ 条件2 買い候補</h3><div id="eaBuy2">計算中…</div></div>
 </div>
 <div id="trendSign" aria-live="polite"></div>
 <div class="eaBox" style="margin-top:8px"><h3>参考：トレンド転換ライン（1分足・直近10本）</h3><div id="eaTrend">計算中…</div></div>
@@ -164,7 +180,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v1 / 今日のエントリーポイント大きく表示 / EA条件パネル（反応4+帯・利確1250・損切り225・EMAフィルター） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v2 / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -546,21 +562,21 @@ function updateEAPanel(){
  }
  const prevClose=ema?ema.prevClose:NaN;
  const approach=entry=>Number.isFinite(prevClose)?Math.abs(prevClose-entry):NaN;
- const rowSell=z=>{
+ const rowSell=(z,tp=1250,sl=225)=>{
   const entry=z.low,dist=entry-price,touch=price>=z.low&&price<=z.high,ap=approach(entry);
   return `<div class="eaRow"><b>${fmt(z.low,0)}〜${fmt(z.high,0)}</b>（反応${z.reactions}回）<br>`+
    (touch?`<span class="eaTouch">タッチ中！ショート入口 ${fmt(entry,0)}</span>`:`あと <b>${fmt(Math.max(dist,0),0)}ドル</b> 上がったらショート（入口 ${fmt(entry,0)}）`)+
-   `<br><span class="small">利確 ${fmt(entry-1250,0)}／損切り ${fmt(entry+225,0)}／接近 ${Number.isFinite(ap)?fmt(ap,0)+"ドル":"---"}（155以上で条件OK）</span></div>`;};
- const rowBuy=z=>{
+   `<br><span class="small">利確 ${fmt(entry-tp,0)}／損切り ${fmt(entry+sl,0)}／接近 ${Number.isFinite(ap)?fmt(ap,0)+"ドル":"---"}（155以上で条件OK）</span></div>`;};
+ const rowBuy=(z,tp=1250,sl=225)=>{
   const entry=z.high,dist=price-entry,touch=price>=z.low&&price<=z.high,ap=approach(entry);
   return `<div class="eaRow"><b>${fmt(z.low,0)}〜${fmt(z.high,0)}</b>（反応${z.reactions}回）<br>`+
    (touch?`<span class="eaTouch">タッチ中！ロング入口 ${fmt(entry,0)}</span>`:`あと <b>${fmt(Math.max(dist,0),0)}ドル</b> 下がったらロング（入口 ${fmt(entry,0)}）`)+
-   `<br><span class="small">利確 ${fmt(entry+1250,0)}／損切り ${fmt(entry-225,0)}／接近 ${Number.isFinite(ap)?fmt(ap,0)+"ドル":"---"}（155以上で条件OK）</span></div>`;};
+   `<br><span class="small">利確 ${fmt(entry+tp,0)}／損切り ${fmt(entry-sl,0)}／接近 ${Number.isFinite(ap)?fmt(ap,0)+"ドル":"---"}（155以上で条件OK）</span></div>`;};
  if(Number.isFinite(price)&&(zones.res.length||zones.sup.length)){
   const sells=zones.res.filter(z=>z.reactions>=4&&z.high>=price).sort((a,b)=>a.low-b.low).slice(0,3);
   const buys=zones.sup.filter(z=>z.reactions>=4&&z.low<=price).sort((a,b)=>b.high-a.high).slice(0,3);
-  sellEl.innerHTML=sells.length?sells.map(rowSell).join(""):"反応4回以上の抵抗帯が上にありません";
-  buyEl.innerHTML=buys.length?buys.map(rowBuy).join(""):"反応4回以上の支持帯が下にありません";
+  sellEl.innerHTML=sells.length?sells.map(z=>rowSell(z)).join(""):"反応4回以上の抵抗帯が上にありません";
+  buyEl.innerHTML=buys.length?buys.map(z=>rowBuy(z)).join(""):"反応4回以上の支持帯が下にありません";
   const elL=$("entryLong"),elS=$("entryShort"),elI=$("entryHeroInfo");
   if(elL)elL.textContent=buys.length?fmt(buys[0].high,0):"---";
   if(elS)elS.textContent=sells.length?fmt(sells[0].low,0):"---";
@@ -569,6 +585,19 @@ function updateEAPanel(){
    (sells.length?`ショート帯 ${fmt(sells[0].low,0)}〜${fmt(sells[0].high,0)}（反応${sells[0].reactions}回）あと${fmt(Math.max(sells[0].low-price,0),0)}ドル上　`:"ショート候補なし　")+
    (inTime?"・エントリー時間内":"・時間外（12〜24時のみ）")+
    (ema?`・EMA ショート${ema.sellOK?"OK":"見送り"}/ロング${ema.buyOK?"OK":"見送り"}`:"");
+  const sells2=zones.res.filter(z=>z.reactions>=3&&z.high>=price).sort((a,b)=>a.low-b.low).slice(0,3);
+  const buys2=zones.sup.filter(z=>z.reactions>=3&&z.low<=price).sort((a,b)=>b.high-a.high).slice(0,3);
+  const s2=$("eaSell2"),b2=$("eaBuy2");
+  if(s2)s2.innerHTML=sells2.length?sells2.map(z=>rowSell(z,400,300)).join(""):"反応3回以上の抵抗帯が上にありません";
+  if(b2)b2.innerHTML=buys2.length?buys2.map(z=>rowBuy(z,400,300)).join(""):"反応3回以上の支持帯が下にありません";
+  const elL2=$("entryLong2"),elS2=$("entryShort2"),elI2=$("entryHeroInfo2");
+  if(elL2)elL2.textContent=buys2.length?fmt(buys2[0].high,0):"---";
+  if(elS2)elS2.textContent=sells2.length?fmt(sells2[0].low,0):"---";
+  if(elI2)elI2.textContent=
+   (buys2.length?`ロング帯 ${fmt(buys2[0].low,0)}〜${fmt(buys2[0].high,0)}（反応${buys2[0].reactions}回）あと${fmt(Math.max(price-buys2[0].high,0),0)}ドル下　`:"ロング候補なし　")+
+   (sells2.length?`ショート帯 ${fmt(sells2[0].low,0)}〜${fmt(sells2[0].high,0)}（反応${sells2[0].reactions}回）あと${fmt(Math.max(sells2[0].low-price,0),0)}ドル上　`:"ショート候補なし　")+
+   "・24時間エントリー可"+
+   (ema?`・EMA ショート${ema.strongUp?"見送り":"OK"}/ロング${ema.strongDown?"見送り":"OK"}`:"");
  }
  const conf=candles1m.filter(c=>c.confirm);
  if(conf.length>=12){
@@ -612,7 +641,7 @@ function updateGuide(){
  const view=price<d.e25?"日足25EMAの下（戻り売り寄り）":"日足25EMAの上（押し目買い寄り）";
  $("guideInfo").innerHTML=`基本目線: <b>${view}</b><br>`+
  `日足 25EMA ${fmt(d.e25,0)} / 200EMA ${fmt(d.e200,0)}<br>4時間 25EMA ${fmt(h4?h4.e25:NaN,0)} / 200EMA ${fmt(h4?h4.e200:NaN,0)}<br>1時間 50EMA ${fmt(h1?h1.e50:NaN,0)} / 200EMA ${fmt(h1?h1.e200:NaN,0)}<br>`+
- `EA候補は上の「今日のエントリーポイント」とEA条件パネルを見てください（反応4回以上の帯・12〜24時・EMAフィルター）。`;
+ `EA候補は上の「今日のエントリーポイント」とEA条件パネルを見てください（条件1：反応4回以上・12〜24時／条件2：反応3回以上・24時間）。`;
 }
 function updateVolSar(){
  if(candles.length<21)return;

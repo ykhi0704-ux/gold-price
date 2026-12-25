@@ -98,7 +98,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 
 <section class="card" id="flowPanel">
 <h2>⚡ 成行の強さ（リアルタイム）</h2>
-<div class="small">OKX XAU-USDT-SWAP の約定から、成行でぶつけてきた側（買い成行／売り成行）を集計。棒は直近10秒、1秒更新。業者CFDの成行ではありません。</div>
+<div class="small">OKX XAU-USDT-SWAP の約定から、成行でぶつけてきた側（買い成行／売り成行）を集計。棒は直近1秒を1秒ごとに集計・更新。業者CFDの成行ではありません。</div>
 <div id="flowVerdict">集計中…</div>
 <div class="flowRow"><div class="flowLabel" style="color:#4ade80">▲ 買い成行</div><div><div class="flowTrack"><div class="flowFill" id="flowBuyFill"></div></div><div class="flowAmt" id="flowBuyAmt">---</div></div></div>
 <div class="flowRow"><div class="flowLabel" style="color:#ff7b7b">▼ 売り成行</div><div><div class="flowTrack"><div class="flowFill" id="flowSellFill"></div></div><div class="flowAmt" id="flowSellAmt">---</div></div></div>
@@ -183,7 +183,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v20 / 成行の強さ棒グラフ（直近10秒・60秒） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v21 / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -991,7 +991,7 @@ async function fetchUsIndicators(){
  }
 }
 
-// market-flow-v1: OKX約定のテイカー方向（side=buy/sell）を成行の強さとして集計
+// market-flow-v2（直近1秒集計）: OKX約定のテイカー方向（side=buy/sell）を成行の強さとして集計
 let flowTrades=[],flowSeen=new Set(),flowBusy=false,flowCtVal=null,flowStartedAt=Date.now(),flowLastOk=0;
 function flowMoney(v){
  if(!Number.isFinite(v))return "---";
@@ -1018,25 +1018,26 @@ function flowSum(since){
 function updateFlowPanel(){
  const verdict=$("flowVerdict");if(!verdict)return;
  const now=Date.now();
- const s10=flowSum(now-10000),s60=flowSum(now-60000);
- const buyPct10=s10.total?s10.buy/s10.total*100:50;
- const sellPct10=s10.total?s10.sell/s10.total*100:50;
- $("flowBuyFill").style.width=buyPct10.toFixed(1)+"%";
- $("flowSellFill").style.width=sellPct10.toFixed(1)+"%";
- $("flowBuyAmt").textContent=s10.total?`${flowMoney(s10.buy)}（${fmt(buyPct10,0)}%）`:"---";
- $("flowSellAmt").textContent=s10.total?`${flowMoney(s10.sell)}（${fmt(sellPct10,0)}%）`:"---";
- if(!s10.total){verdict.textContent="集計中…";verdict.className="";}
- else if(buyPct10>=70){verdict.textContent="▲▲ 買い成行がドーンと強い";verdict.className="buy";}
- else if(buyPct10>=58){verdict.textContent="▲ 買い成行が強い";verdict.className="buy";}
- else if(sellPct10>=70){verdict.textContent="▼▼ 売り成行がドーンと強い";verdict.className="sell";}
- else if(sellPct10>=58){verdict.textContent="▼ 売り成行が強い";verdict.className="sell";}
+ const s1=flowSum(now-1000),s10=flowSum(now-10000),s60=flowSum(now-60000);
+ const buyPct1=s1.total?s1.buy/s1.total*100:50;
+ const sellPct1=s1.total?s1.sell/s1.total*100:50;
+ $("flowBuyFill").style.width=buyPct1.toFixed(1)+"%";
+ $("flowSellFill").style.width=sellPct1.toFixed(1)+"%";
+ $("flowBuyAmt").textContent=s1.total?`${flowMoney(s1.buy)}（${fmt(buyPct1,0)}%）`:"$0（0%）";
+ $("flowSellAmt").textContent=s1.total?`${flowMoney(s1.sell)}（${fmt(sellPct1,0)}%）`:"$0（0%）";
+ if(!s1.total){verdict.textContent="直近1秒は約定なし";verdict.className="";}
+ else if(buyPct1>=70){verdict.textContent="▲▲ 買い成行がドーンと強い";verdict.className="buy";}
+ else if(buyPct1>=58){verdict.textContent="▲ 買い成行が強い";verdict.className="buy";}
+ else if(sellPct1>=70){verdict.textContent="▼▼ 売り成行がドーンと強い";verdict.className="sell";}
+ else if(sellPct1>=58){verdict.textContent="▼ 売り成行が強い";verdict.className="sell";}
  else{verdict.textContent="拮抗（買い・売り互角）";verdict.className="";}
+ const buyPct10=s10.total?s10.buy/s10.total*100:50;
  const buyPct60=s60.total?s60.buy/s60.total*100:50;
  const net=s60.buy-s60.sell;
  const warm=now-flowStartedAt<60000?"・60秒集計は蓄積中":"";
  const stale=flowLastOk&&now-flowLastOk>5000?"・再取得中":"";
  $("flowInfo").textContent=s60.total?
-  `直近60秒：買い ${fmt(buyPct60,0)}%／売り ${fmt(100-buyPct60,0)}%　差し引き ${net>=0?"+":"−"}${flowMoney(Math.abs(net))}（${net>=0?"買い優勢":"売り優勢"}）　約定 ${s60.n}件${warm}${stale}`:
+  `直近10秒：買い ${fmt(buyPct10,0)}%／売り ${fmt(100-buyPct10,0)}%　直近60秒：買い ${fmt(buyPct60,0)}%／売り ${fmt(100-buyPct60,0)}%　差し引き ${net>=0?"+":"−"}${flowMoney(Math.abs(net))}（${net>=0?"買い優勢":"売り優勢"}）　約定 ${s60.n}件${warm}${stale}`:
   "約定データ読み込み中…";
 }
 async function fetchFlow(){

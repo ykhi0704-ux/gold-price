@@ -94,6 +94,13 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="eaBox" style="margin-top:8px"><h3>トレンド転換ライン（1分足・直近10本）</h3><div id="eaTrend">計算中…</div></div>
 </section>
 
+<section class="card" id="usIndPanel" style="border:2px solid #4da3ff">
+<h2>🇺🇸 米重要指標（雇用統計・CPI・FOMC）</h2>
+<div class="small">発表日時（日本時間）・予想・結果・予想とのズレを自動取得（5分ごと更新、発表直後は結果が数分遅れて入ります）。過去傾向は直近約1年8か月53回の平均。</div>
+<div id="usIndList">読み込み中…</div>
+<div class="small" style="margin-top:6px">傾向の目安: 雇用が予想より10K強いごとに15分で約3.8ドルGold安／CPIが0.1pt高いごとに約9.3ドルGold安。大きく外れた回は1時間でピークから約20ドル戻しやすいが、24時間後は初動方向へ伸びやすい。予想通りでもCPIは15分で約12ドル、FOMCは約24ドル動いた（FOMCは会見30分後が本番）。</div>
+</section>
+
 <section class="card" id="chartCard">
 <div class="row" id="tfBtns">
 <button data-tf="1m">1分</button><button data-tf="5m">5分</button><button data-tf="15m">15分</button>
@@ -152,7 +159,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v17 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v18 / 米重要指標パネル（雇用・CPI・FOMC） / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -905,7 +912,61 @@ $("drawMenu").addEventListener("click",e=>{
 saveShowBuiltin();
 window.addEventListener("resize",()=>{drawChart();updateRSI();});
 updateFibInfo();
-fetchTicker();fetchCandles();fetchAux();fetchBook();fetchSpot();fetchZones();fetchTrend1m();
+
+// us-indicator-v1: 米重要指標（雇用/CPI/FOMC）の次回・結果・ズレ・過去傾向
+const USIND_API="https://showmytrades.com/api/public/calendar/v1?currency=USD&impact=high&days=30";
+const USIND_SERIES=[
+ {key:"usd-nonfarm-payrolls",name:"雇用統計（非農業部門）",unit:"K"},
+ {key:"usd-cpi-yoy",name:"CPI（前年比）",unit:"%"},
+ {key:"usd-fed-rate-decision",name:"FOMC 金利決定",unit:"%"}];
+function usIndNum(v){if(v==null)return NaN;const n=parseFloat(String(v).replace(/[^0-9.\-]/g,""));return Number.isFinite(n)?n:NaN;}
+function usIndTrend(key,surp){
+ if(!Number.isFinite(surp))return "";
+ if(key==="usd-nonfarm-payrolls"){
+  if(surp>=50)return "過去平均: 15分 -20ドル／1時間 -24ドル／24時間 -31ドル（大幅上振れ7回）";
+  if(surp>=15)return "過去平均: 15分 -19ドル／1時間 -11ドル／24時間 -14ドル（上振れ2回）";
+  if(surp>-15)return "過去平均: 15分 +3ドル（動きは小さめ、絶対値7ドル）／24時間 +7ドル（予想通り3回）";
+  if(surp>-50)return "過去: 15分 +33ドル／24時間 +55ドル（下振れ1回のみ）";
+  return "過去平均: 15分 +46ドル／1時間 +36ドル（ピークから約22ドル戻す）／24時間 +61ドル（大幅下振れ6回）";}
+ if(key==="usd-cpi-yoy"){
+  if(surp>=0.05)return "過去平均: 15分 -18ドル／1時間 -27ドル／24時間 -11ドルまで戻す（上振れ3回）";
+  if(surp>-0.05)return "過去平均: 15分 +5ドル（絶対値12ドル）／24時間 -21ドル（予想通り8回）";
+  if(surp>-0.15)return "過去平均: 15分 +13ドル／1時間 +18ドル／24時間 +28ドル（下振れ5回）";
+  return "過去平均: 15分 +24ドル／1時間 +23ドル／24時間 +46ドル（大幅下振れ3回）";}
+ return "過去は全て予想通りでも15分で平均24ドル動いた。会見（30分後）次第で方向が決まることが多い。";
+}
+async function fetchUsIndicators(){
+ const el=$("usIndList");if(!el)return;
+ try{
+  const r=await fetch(USIND_API,{cache:"no-store"});
+  if(!r.ok)throw new Error("http "+r.status);
+  const d=await r.json();const evs=Array.isArray(d.events)?d.events:[];
+  const now=Date.now();let html="";
+  for(const s of USIND_SERIES){
+   const mine=evs.filter(e=>String(e.id||"").startsWith(s.key+".")).sort((a,b)=>a.ts-b.ts);
+   const next=mine.find(e=>e.ts*1000>now-6*3600*1000);
+   if(!next){html+=`<div class="eaRow"><b>${s.name}</b><br><span class="small">今後30日以内の予定が取得できませんでした</span></div>`;continue;}
+   const dt=new Date(next.ts*1000);
+   const when=dt.toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit"});
+   const diffH=(next.ts*1000-now)/3600000;
+   const cd=diffH>0?(diffH>=48?`あと約${Math.round(diffH/24)}日`:diffH>=1?`あと約${diffH.toFixed(1)}時間`:`あと約${Math.max(1,Math.round(diffH*60))}分`):"発表済み（結果待ち含む）";
+   const fc=next.forecast||"未発表", prev=next.previous||"-", act=next.actual||"";
+   let line=`<div class="eaRow"><b>${s.name}</b>　${when}（${cd}）<br>予想 <b>${fc}</b>／前回 ${prev}`;
+   if(act){
+    const a=usIndNum(act),f=usIndNum(next.forecast),surp=(Number.isFinite(a)&&Number.isFinite(f))?a-f:NaN;
+    const surpTxt=Number.isFinite(surp)?`（ズレ ${surp>0?"+":""}${s.unit==="K"?Math.round(surp):surp.toFixed(2)}${s.unit}）`:"";
+    line+=`<br>結果 <b style="color:#ffd75e">${act}</b>${surpTxt}<br><span class="small">${usIndTrend(s.key,surp)}</span>`;
+   }else if(diffH<=0){
+    line+=`<br><span class="small">結果は取得待ちです（数分で入ります）</span>`;
+   }
+   html+=line+"</div>";
+  }
+  el.innerHTML=html||"指標データがありません";
+ }catch(e){
+  el.innerHTML='<span class="small">指標データを取得できませんでした（通信を確認して更新してください）</span>';
+ }
+}
+fetchTicker();fetchCandles();fetchUsIndicators();fetchAux();fetchBook();fetchSpot();fetchZones();fetchTrend1m();
 setInterval(fetchTicker,1000);
 setInterval(fetchTrend1m,10000);
 setInterval(fetchCandles,5000);
@@ -913,6 +974,7 @@ setInterval(fetchBook,5000);
 setInterval(fetchAux,30000);
 setInterval(fetchZones,60000);
 setInterval(fetchSpot,30000);
+setInterval(fetchUsIndicators,300000);
 // 止まっていないか見張り、画面復帰・通信復帰でも即再取得する
 setInterval(()=>{if(Date.now()-lastTickerOk>5000)fetchTicker();},3000);
 function resumeFetch(){fetchTicker();fetchCandles();fetchBook();}

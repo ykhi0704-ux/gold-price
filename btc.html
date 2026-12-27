@@ -209,7 +209,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v10 / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v11 / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -725,24 +725,25 @@ function drawChart(){
  // 支持帯・抵抗帯（斜線模様で板の壁帯と区別。反応4回以上は濃く）
  const drawZoneBand=(z,color,strong)=>{
   const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)return;
-  ctx.save();ctx.beginPath();ctx.rect(0,Math.max(0,yT),plotW,Math.min(priceH,yB)-Math.max(0,yT));ctx.clip();
-  ctx.fillStyle=color;ctx.globalAlpha=strong?0.20:0.10;ctx.fillRect(0,yT,plotW,Math.max(3,yB-yT));
+  const zx=latestX+cw/2+2; // 帯は現在地から未来側だけに表示（計算は従来通り）
+  ctx.save();ctx.beginPath();ctx.rect(zx,Math.max(0,yT),plotW-zx,Math.min(priceH,yB)-Math.max(0,yT));ctx.clip();
+  ctx.fillStyle=color;ctx.globalAlpha=strong?0.20:0.10;ctx.fillRect(zx,yT,plotW-zx,Math.max(3,yB-yT));
   ctx.globalAlpha=strong?0.55:0.32;ctx.strokeStyle=color;ctx.lineWidth=1;
   ctx.beginPath();
-  for(let sx=-priceH;sx<plotW;sx+=9){ctx.moveTo(sx,yB);ctx.lineTo(sx+(yB-yT),yT);}
+  for(let sx=zx-priceH;sx<plotW;sx+=9){ctx.moveTo(sx,yB);ctx.lineTo(sx+(yB-yT),yT);}
   ctx.stroke();ctx.restore();
   ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=strong?0.95:0.6;ctx.lineWidth=strong?2:1;
   ctx.setLineDash([6,4]);
-  ctx.beginPath();ctx.moveTo(0,yT);ctx.lineTo(plotW,yT);ctx.moveTo(0,yB);ctx.lineTo(plotW,yB);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(zx,yT);ctx.lineTo(plotW,yT);ctx.moveTo(zx,yB);ctx.lineTo(plotW,yB);ctx.stroke();
   ctx.restore();};
  for(const z of zones.res)drawZoneBand(z,"#e879f9",z.reactions>=4);
  for(const z of zones.sup)drawZoneBand(z,"#2dd4bf",z.reactions>=4);
  // walls (bands under candles, labels later)
- for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
- for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.34)";ctx.fillRect(0,y(w.high),plotW,Math.max(3,y(w.low)-y(w.high)));}
+ for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.20)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
+ for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.20)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
  // fib sweet-zone band
  if(showBuiltin){const a=fibPrice(0.618),b=fibPrice(0.786);
- ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
+ ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(latestX+cw/2+2,y(Math.max(a,b)),plotW-latestX-cw/2-2,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
 
  // volume + average line
  const maxVol=Math.max(...cs.map(c=>c.vol),1);
@@ -790,7 +791,7 @@ function drawChart(){
   for(const r of[0.5,0.7]){const yy=yB-(yB-yT)*r;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();}
   ctx.setLineDash([]);
   ctx.restore();
-  if(!filled&&vi>=0&&vi<cs.length)labelBg(ctx,"FVG"+(f.partial?"(一部埋め)":"(未埋め)"),Math.min(plotW-86,x0+cw+2),Math.max(13,Math.min(priceH-3,yT-3)),"#ffd700");
+  if(!filled&&vi>=0&&vi<cs.length)labelBg(ctx,"FVG",Math.min(plotW-40,x0+cw+2),Math.max(13,Math.min(priceH-3,yT-3)),"#ffd700");
  }
  const all=candles;
  // EMA (on top of candles, with end labels)
@@ -816,8 +817,8 @@ function drawChart(){
   const is70=p===0.7;
   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1:0.7;
   ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
-  const lx=(idx%2===0)?4:Math.min(120,plotW*0.42);
-  labelBg(ctx,"フィボ "+(p*100).toFixed(1)+"% "+fmt(price),lx,Math.max(13,Math.min(priceH-3,yy-4)),is70?"#ffd75e":"#e0aaff");});
+  if(!is70)return; const lx=4;
+  labelBg(ctx,"フィボ 70% "+fmt(price),lx,Math.max(13,Math.min(priceH-3,yy-4)),is70?"#ffd75e":"#e0aaff");});
  // wall labels (nearest each side)
  const midP=ticker?+ticker.last+OFFSET:(hi+lo)/2;
  const nearest=(arr)=>arr.slice().sort((u,v)=>Math.abs((u.low+u.high)/2-midP)-Math.abs((v.low+v.high)/2-midP))[0];
@@ -854,20 +855,18 @@ function drawChart(){
 
  // 帯ラベル（左側）と、帯×板の壁の重なり強調（金色・太枠・★ラベルで必ず分かるように）
  for(const [list,name,color] of[[zones.res,"抵抗帯","#e879f9"],[zones.sup,"支持帯","#2dd4bf"]]){
-  for(const z of list){const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)continue;
-   labelBg(ctx,`${name}×${z.reactions} ${fmt(z.low,0)}〜${fmt(z.high,0)}`,4,Math.max(13,Math.min(priceH-3,(yT+yB)/2+3)),color);}}
- for(const o of zoneWallOverlaps()){
+  for(const z of list){if(z.reactions<4)continue;const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)continue;
+   labelBg(ctx,`${name}×${z.reactions} ${fmt(z.low,0)}〜${fmt(z.high,0)}`,Math.min(plotW-118,latestX+10),Math.max(13,Math.min(priceH-3,(yT+yB)/2+3)),color);}}
+ for(const o of zoneWallOverlaps().slice(0,2)){
   const yT=y(o.hi),yB=y(o.lo);if(yB<0||yT>priceH)continue;
   ctx.save();
-  ctx.fillStyle="rgba(255,215,94,.38)";ctx.fillRect(0,yT,plotW,Math.max(4,yB-yT));
+  ctx.fillStyle="rgba(255,215,94,.38)";ctx.fillRect(latestX+cw/2+2,yT,plotW-latestX-cw/2-2,Math.max(4,yB-yT));
   ctx.strokeStyle="#ffd75e";ctx.lineWidth=3.5;
-  ctx.beginPath();ctx.moveTo(0,yT);ctx.lineTo(plotW,yT);ctx.moveTo(0,yB);ctx.lineTo(plotW,yB);ctx.stroke();
-  ctx.strokeStyle="rgba(0,0,0,.85)";ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(0,yT-2.5);ctx.lineTo(plotW,yT-2.5);ctx.moveTo(0,yB+2.5);ctx.lineTo(plotW,yB+2.5);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(latestX+cw/2+2,yT);ctx.lineTo(plotW,yT);ctx.moveTo(latestX+cw/2+2,yB);ctx.lineTo(plotW,yB);ctx.stroke();
   ctx.restore();
-  const txt=`★重なり ${o.kind}×${o.zone.reactions} ${fmt(o.zone.low,0)}〜${fmt(o.zone.high,0)} × ${o.side==="buy"?"買い壁":"売り壁"} ${fmt(o.wall.low,0)}〜${fmt(o.wall.high,0)} 数量${fmt(o.wall.qty,2)}`;
+  const txt=`★重なり ${o.kind}×${o.zone.reactions}`;
   ctx.font="bold 11px sans-serif";const tw=ctx.measureText(txt).width;
-  const tx=Math.max(4,(plotW-tw)/2),ty=Math.max(16,Math.min(priceH-6,(yT+yB)/2+4));
+  const tx=Math.min(plotW-tw-4,latestX+10),ty=Math.max(16,Math.min(priceH-6,(yT+yB)/2+4));
   ctx.fillStyle="#ffd75e";ctx.fillRect(tx-5,ty-12,tw+10,16);
   ctx.strokeStyle="#111";ctx.lineWidth=1.4;ctx.strokeRect(tx-5,ty-12,tw+10,16);
   ctx.fillStyle="#111";ctx.fillText(txt,tx,ty);}

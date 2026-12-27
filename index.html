@@ -100,8 +100,8 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </section>
 
 <section class="card" id="autoFibPanel" style="border:2px solid #e0aaff">
-<h2>📐 フィボナッチ自動（直近1週間・4時間足／1時間足）</h2>
-<div class="small">直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
+<h2>📐 フィボナッチ自動（15分足・1時間足・4時間足）</h2>
+<div class="small">15分足は直近1日、1時間足・4時間足は直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
 <div id="autoFibInfo" style="font-size:16px;line-height:1.65;margin-top:6px">計算中…</div>
 </section>
 
@@ -162,8 +162,9 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </section>
 
 <section class="card" id="fibChartCard" style="border:2px solid #e0aaff">
-<h2>📐 フィボナッチ専用チャート（4時間足・1時間足）</h2>
-<div class="small"><b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。4Hと1Hが同じ価格の時はラベルを上下にずらして両方表示します。</div>
+<h2>📐 フィボナッチ専用チャート（15分足・1時間足・4時間足）</h2>
+<div class="row" id="fibTfBtns" style="margin:6px 0"><button type="button" data-fibtf="15m">15分足</button><button type="button" data-fibtf="1H">1時間足</button><button type="button" data-fibtf="4H">4時間足</button><button type="button" data-fibtf="all" class="on">全部</button></div>
+<div class="small"><b style="color:#fb923c">┅ 15分足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。時間足ボタンを押すと、その時間足の直近高値・直近安値で引いたフィボとE計算値・V計算値だけを表示します（全部＝3つ同時）。同じ価格の時はラベルを上下にずらして表示します。</div>
 <canvas id="fibChart"></canvas>
 <div id="fibLiveInfo" style="font-size:17px;font-weight:800;color:#ffd75e;margin-top:6px">現在価格 取得中…</div>
 <div id="fibChartInfo" class="small" style="margin-top:6px">計算中…</div>
@@ -206,7 +207,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v40 / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v41 / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -324,7 +325,7 @@ async function fetchCandles(){
  finally{candlesBusy=false;if(tf!==myTf)fetchCandles();}
 }
 async function fetchAux(){
- try{candles15=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=15m&limit=300"));updateRSI();checkCRT(candles15,"15分足");drawFibChart();}
+ try{candles15=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=15m&limit=300"));updateRSI();checkCRT(candles15,"15分足");autoFib["15m"]=computeAutoFib(candles15,"15m");autoFibCandles["15m"]=candles15;updateAutoFibPanel();drawFibChart();}
  catch(e){}
  try{candles5=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=5m&limit=200"));checkCRT(candles5,"5分足");drawFibChart();}
  catch(e){}
@@ -370,10 +371,15 @@ function updateFibInfo(){
 
 // auto-fib-ev-v1: 直近1週間・4H/1Hフィボ自動描画 + E/V計算値
 let autoFib={},autoFibCandles={};
+let fibTfSel="all";try{const v=localStorage.getItem("fibTfSel");if(["15m","1H","4H","all"].includes(v))fibTfSel=v;}catch(e){}
+const FIB_META={"15m":{name:"15分足",col:"#fb923c",rgb:"251,146,60",off:28,dash:[2,3],dur:900000,bg:96},"1H":{name:"1時間足",col:"#7dd3fc",rgb:"125,211,252",off:14,dash:[5,4],dur:3600000,bg:96},"4H":{name:"4時間足",col:"#e0aaff",rgb:"224,170,255",off:0,dash:[],dur:14400000,bg:41}};
+function syncFibTfBtns(){document.querySelectorAll("#fibTfBtns button[data-fibtf]").forEach(b=>b.classList.toggle("on",b.dataset.fibtf===fibTfSel));}
+document.addEventListener("click",e=>{const b=e.target.closest("#fibTfBtns button[data-fibtf]");if(!b)return;fibTfSel=b.dataset.fibtf;try{localStorage.setItem("fibTfSel",fibTfSel);}catch(err){}syncFibTfBtns();drawFibChart();});
+syncFibTfBtns();
 function computeAutoFib(cs,bar){
  const conf=cs.filter(c=>c.confirm); if(conf.length<10)return null;
  const latest=conf[conf.length-1].t;
- const wk=conf.filter(c=>c.t>=latest-7*86400000); if(wk.length<10)return null;
+ const wk=conf.filter(c=>c.t>=latest-(bar==="15m"?86400000:7*86400000)); // 15分足は直近1日、1H/4Hは直近1週間 if(wk.length<10)return null;
  let hiC=wk[0],loC=wk[0];
  for(const c of wk){if(c.h>hiC.h)hiC=c; if(c.l<loC.l)loC=c;}
  const high=hiC.h,low=loC.l,range=high-low; if(!(range>0))return null;
@@ -395,13 +401,13 @@ function computeAutoFib(cs,bar){
 function updateAutoFibPanel(){
  const el=document.getElementById("autoFibInfo"); if(!el)return;
  const parts=[];
- for(const bar of["4H","1H"]){
-  const a=autoFib[bar]; const name=bar==="4H"?"4時間足":"1時間足";
+ for(const bar of["15m","1H","4H"]){
+  const a=autoFib[bar]; const name=FIB_META[bar].name;
   if(!a){parts.push(`<b>${name}</b> 計算中…`);continue;}
   const dir=a.up?"▲ 押し目買い目線":"▼ 戻り売り目線";
   const cur=ticker?+ticker.last+OFFSET:null;
   const dist=cur===null?"":`（現在 ${fmt(cur)} / 入口まであと ${fmt(Math.abs(cur-a.entry))}）`;
-  parts.push(`<b style="color:#e0aaff">${name}</b> ${dir}　安値 ${fmt(a.low)}〜高値 ${fmt(a.high)}<br>`+
+  parts.push(`<b style="color:${FIB_META[bar].col}">${name}</b> ${dir}　安値 ${fmt(a.low)}〜高値 ${fmt(a.high)}<br>`+
    `入口目安 <b style="color:#ffd75e">${fmt(a.entry)}</b>（70%・帯 ${fmt(a.zoneLo)}〜${fmt(a.zoneHi)}）${dist}<br>`+
    `決済目安 E計算値 <b style="color:#4ade80">${fmt(a.eVal)}</b> ／ V計算値 <b style="color:#4dd0e1">${fmt(a.vVal)}</b>　損切り目安 ${fmt(a.stop)}`);
  }
@@ -411,28 +417,29 @@ function updateAutoFibPanel(){
 function drawFibChart(){
  const cv=document.getElementById("fibChart"); if(!cv)return;
  const info=document.getElementById("fibChartInfo");
- const a4=autoFib["4H"],a1=autoFib["1H"];
+ const bars=fibTfSel==="all"?["15m","1H","4H"]:[fibTfSel];
  const W=cv.clientWidth||320,H=340,dpr=window.devicePixelRatio||1;
  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);ctx.fillStyle="#141416";ctx.fillRect(0,0,W,H);
- if(!a4&&!a1){ctx.fillStyle="#bbb";ctx.font="15px sans-serif";ctx.fillText("フィボ自動：計算中…",12,30);return;}
+ if(!bars.some(b=>autoFib[b])){ctx.fillStyle="#bbb";ctx.font="15px sans-serif";ctx.fillText("フィボ自動：計算中…",12,30);return;}
  const cur=ticker?+ticker.last+OFFSET:null;
  const vals=[];
- for(const a of[a4,a1])if(a)vals.push(a.low,a.high,a.entry,a.eVal,a.vVal,a.stop);
+ for(const b of bars){const a=autoFib[b];if(a)vals.push(a.low,a.high,a.entry,a.eVal,a.vVal,a.stop);}
  if(cur!==null)vals.push(cur);
  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
  const padL=8,padR=76,padT=18,padB=18,plotW=W-padL-padR,plotH=H-padT-padB;
  const y=p=>padT+(hi-p)/(hi-lo)*plotH;
- // faint 4H candles (直近1週間) as background
- const all4=autoFibCandles["4H"]||[];
- const cs=all4.filter(c=>c.confirm).slice(-41);
- // 形成中の4時間足を現在価格で毎秒更新して右端に追加（止まって見えないように）
+ // faint candles of the selected timeframe as background（全部の時は4時間足）
+ const bgBar=fibTfSel==="all"?"4H":fibTfSel;
+ const all4=autoFibCandles[bgBar]||[];
+ const cs=all4.filter(c=>c.confirm).slice(-FIB_META[bgBar].bg);
+ // 形成中の足を現在価格で毎秒更新して右端に追加（止まって見えないように）
  if(cur!==null&&cs.length){
   const lastAll=all4[all4.length-1];
   const form=(lastAll&&!lastAll.confirm)?{...lastAll}:null;
   const fo=form?form.o:cs[cs.length-1].c;
-  cs.push({t:form?form.t:cs[cs.length-1].t+14400000,o:fo,
+  cs.push({t:form?form.t:cs[cs.length-1].t+FIB_META[bgBar].dur,o:fo,
    h:Math.max(form?form.h:fo,cur),l:Math.min(form?form.l:fo,cur),c:cur,confirm:false});}
  if(cs.length>1){const step=plotW/cs.length,bw=Math.max(2,step*0.55);
   cs.forEach((c,i)=>{const cx=padL+step*i+step/2;const up=c.c>=c.o;const forming=!c.confirm;
@@ -447,28 +454,28 @@ function drawFibChart(){
   ctx.fillStyle="rgba(0,0,0,.82)";ctx.fillRect(x,yy-9,w,15);
   ctx.fillStyle=color;ctx.fillText(txt,x+4,yy+3);};
  const drawSet=(a,bar)=>{
-  if(!a)return;const col=bar==="4H"?"#e0aaff":"#7dd3fc";const off=bar==="4H"?0:14;
+  if(!a)return;const meta=FIB_META[bar],col=meta.col,off=fibTfSel==="all"?meta.off:0;
   // entry zone
-  ctx.fillStyle=bar==="4H"?"rgba(224,170,255,.10)":"rgba(125,211,252,.08)";
+  ctx.fillStyle=`rgba(${meta.rgb},.09)`;
   ctx.fillRect(padL,y(a.zoneHi),plotW,Math.max(3,y(a.zoneLo)-y(a.zoneHi)));
   for(const lv of a.levels){
    const yy=y(lv.price),is70=lv.p===0.7;
    ctx.strokeStyle=col;ctx.globalAlpha=is70?1:0.5;ctx.lineWidth=is70?2.4:1;
-   ctx.setLineDash(bar==="1H"&&!is70?[5,4]:[]);
+   ctx.setLineDash(!is70?meta.dash:[]);
    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();
    ctx.setLineDash([]);ctx.globalAlpha=1;
    if([0,0.618,0.7,0.786,1].includes(lv.p))
-    label((bar==="4H"?"4H ":"1H ")+(lv.p*100).toFixed(lv.p===0.7?0:1)+"% "+fmt(lv.price,0),
+    label(bar+" "+(lv.p*100).toFixed(lv.p===0.7?0:1)+"% "+fmt(lv.price,0),
      bar==="4H"?padL+2:padL+plotW-118,Math.max(14,Math.min(H-6,yy-3+off)),col);
   }
   for(const [val,lab,cc] of[[a.eVal,"E計算","#4ade80"],[a.vVal,"V計算","#4dd0e1"]]){
    const yy=y(val);ctx.strokeStyle=cc;ctx.lineWidth=1.8;ctx.setLineDash([8,5]);
    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();ctx.setLineDash([]);
-   label((bar==="4H"?"4H ":"1H ")+lab+" "+fmt(val,0),bar==="4H"?padL+2:padL+plotW-118,
+   label(bar+" "+lab+" "+fmt(val,0),bar==="4H"?padL+2:padL+plotW-118,
     Math.max(14,Math.min(H-6,yy-3+off)),cc);
   }
  };
- drawSet(a4,"4H");drawSet(a1,"1H");
+ for(const b of bars)drawSet(autoFib[b],b);
  if(cur!==null){const yy=y(cur);const dec=INST.startsWith("BTC")?1:2;
   ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();
@@ -480,14 +487,14 @@ function drawFibChart(){
   const live=document.getElementById("fibLiveInfo");
   if(live){const prev=window._fibPrevCur;const arrow=prev==null||cur===prev?"―":cur>prev?"▲":"▼";
    live.style.color=prev==null||cur===prev?"#ffd75e":cur>prev?"#4ade80":"#ff7b7b";
-   live.textContent=`現在価格 ${fmt(cur,dec)} ${arrow}（${new Date().toLocaleTimeString("ja-JP")} 更新・1秒ごと／右端の黄色枠＝形成中の4時間足）`;
+   live.textContent=`現在価格 ${fmt(cur,dec)} ${arrow}（${new Date().toLocaleTimeString("ja-JP")} 更新・1秒ごと／右端の黄色枠＝形成中の${FIB_META[bgBar].name}）`;
    window._fibPrevCur=cur;}}
  // price axis
  ctx.fillStyle="#ccc";ctx.font="10px sans-serif";
  for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,0),padL+plotW+5,y(p)+3);}
  if(info){
   const part=(a,name)=>a?`<b>${name}</b> ${a.up?"▲押し目買い":"▼戻り売り"} 入口70% <b>${fmt(a.entry)}</b>／E ${fmt(a.eVal)}／V ${fmt(a.vVal)}／損切り目安 ${fmt(a.stop)}`:`<b>${name}</b> 計算中…`;
-  info.innerHTML=part(a4,"4時間足")+"<br>"+part(a1,"1時間足");
+  info.innerHTML=bars.map(b=>part(autoFib[b],FIB_META[b].name)).join("<br>");
  }
 }
 function trendlinePrice(now){

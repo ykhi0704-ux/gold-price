@@ -97,6 +97,12 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="small">取得元: OKX公開データ（XAU-USDT-SWAP）。Vantage/XS/BingXの価格とは数ドルずれることがあります。全価格マイナス5ドル補正表示。1秒更新。</div>
 </section>
 
+<section class="card" id="autoFibPanel" style="border:2px solid #e0aaff">
+<h2>📐 フィボナッチ自動（直近1週間・4時間足／1時間足）</h2>
+<div class="small">直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
+<div id="autoFibInfo" style="font-size:16px;line-height:1.65;margin-top:6px">計算中…</div>
+</section>
+
 <section class="card" id="flowPanel">
 <h2>⚡ 成行の強さ（リアルタイム）</h2>
 <div class="small">OKX XAU-USDT-SWAP の約定から、成行でぶつけてきた側（買い成行／売り成行）を集計。棒は直近1秒を1秒ごとに集計・更新。業者CFDの成行ではありません。</div>
@@ -132,11 +138,6 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="small" style="margin-top:6px">傾向の目安: 雇用が予想より10K強いごとに15分で約3.8ドルGold安／CPIが0.1pt高いごとに約9.3ドルGold安。大きく外れた回は1時間でピークから約20ドル戻しやすいが、24時間後は初動方向へ伸びやすい。予想通りでもCPIは15分で約12ドル、FOMCは約24ドル動いた（FOMCは会見30分後が本番）。</div>
 </section>
 
-<section class="card" id="autoFibPanel" style="border:2px solid #e0aaff">
-<h2>📐 フィボナッチ自動（直近1週間・4時間足／1時間足）</h2>
-<div class="small">直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
-<div id="autoFibInfo" style="font-size:16px;line-height:1.65;margin-top:6px">計算中…</div>
-</section>
 <section class="card" id="chartCard">
 <div class="row" id="tfBtns">
 <button data-tf="1m">1分</button><button data-tf="5m">5分</button><button data-tf="15m">15分</button>
@@ -195,7 +196,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v34 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v35 / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -319,7 +320,9 @@ async function fetchAux(){
  for(const bar of["1D","4H","1H"]){
   try{const cs=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar="+bar+"&limit=300"));
    if(bar==="4H"||bar==="1H"){autoFib[bar]=computeAutoFib(cs,bar);updateAutoFibPanel();}
-   emaGuide[bar]={e25:lastEMA(cs,25),e200:lastEMA(cs,200)};}catch(e){}
+   emaGuide[bar]={e25:lastEMA(cs,25),e200:lastEMA(cs,200)};}catch(e){
+   if((bar==="4H"||bar==="1H")&&!autoFib[bar]){const el=document.getElementById("autoFibInfo");
+    if(el&&!autoFib["4H"]&&!autoFib["1H"])el.textContent="フィボ自動：データ再取得中…（30秒ごとに自動で再試行します）";}}
  }
  updateGuide();
 }
@@ -827,8 +830,12 @@ function drawChart(){
    ctx.strokeStyle=cc;ctx.globalAlpha=.75;ctx.lineWidth=1.2;ctx.setLineDash([6,4]);
    ctx.beginPath();ctx.moveTo(bandStartX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
   ctx.restore();
-  const ey=y(a.entry);if(ey>=0&&ey<=priceH)labelBg(ctx,(bar==="4H"?"自4H":"自1H")+"70% "+fmt(a.entry,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-3,ey-4)),bar==="4H"?"#e0aaff":"#7dd3fc");
-  for(const [val,lab,cc] of[[a.eVal,"E","#4ade80"],[a.vVal,"V","#4dd0e1"]]){const yy=y(val);if(yy>=0&&yy<=priceH)labelBg(ctx,(bar==="4H"?"4H":"1H")+lab+" "+fmt(val,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-3,yy-4)),cc);}
+  const labOff=bar==="4H"?0:15;
+  const edgeLab=(val,txt,cc)=>{const yy=y(val);const off=yy<0?"▲ ":yy>priceH?"▼ ":"";
+   const ly=Math.max(13+labOff,Math.min(priceH-3-(15-labOff),yy-4+labOff));
+   labelBg(ctx,off+txt,Math.min(bandEndX-118,bandStartX+4),ly,cc);};
+  edgeLab(a.entry,(bar==="4H"?"自4H":"自1H")+"70% "+fmt(a.entry,0),bar==="4H"?"#e0aaff":"#7dd3fc");
+  for(const [val,lab,cc] of[[a.eVal,"E","#4ade80"],[a.vVal,"V","#4dd0e1"]])edgeLab(val,(bar==="4H"?"4H":"1H")+lab+" "+fmt(val,0),cc);
  }}
  // wall labels (nearest each side)
  const midP=ticker?+ticker.last+OFFSET:(hi+lo)/2;

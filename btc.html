@@ -104,6 +104,12 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="small">取得元: OKX公開データ（BTC-USDT-SWAP）。価格補正なし（業者表示と差があれば後で調整）。1秒更新。</div>
 </section>
 
+<section class="card" id="autoFibPanel" style="border:2px solid #e0aaff">
+<h2>📐 フィボナッチ自動（直近1週間・4時間足／1時間足）</h2>
+<div class="small">直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
+<div id="autoFibInfo" style="font-size:16px;line-height:1.65;margin-top:6px">計算中…</div>
+</section>
+
 <section class="card" id="entryHero">
 <h2>今日のエントリーポイント（条件1・条件2）</h2>
 <div class="condGrid">
@@ -151,11 +157,6 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <h2>📐 トレンド転換手法（レンジブレイク＋リテスト）</h2>
 <div class="small">YouTube「ゆうきのチャート分析」の骨格を機械化した表示（数値はモコの仮説設定）。1時間足・直近48本レンジ、日足EMA50で目線。ブレイク直後は飛び乗らず、抜けた水準へ戻るリテスト＋反発確認が狙い目。損切りは水準の反対側＋バッファ200ドル、利確目安はレンジ幅投影。モコの帯と重なる水準は★表示。</div>
 <div id="yukiInfo" style="font-size:16px;line-height:1.6;margin-top:6px">計算中…</div>
-</section>
-<section class="card" id="autoFibPanel" style="border:2px solid #e0aaff">
-<h2>📐 フィボナッチ自動（直近1週間・4時間足／1時間足）</h2>
-<div class="small">直近1週間の高値・安値の順番で方向を自動判定し、フィボ61.8〜78.6%（70%付近）をエントリー目安、E計算値・V計算値を決済（利確）目安、100%の少し外側を損切り目安として表示します。チャート上は現在地付近を空け、右半分に薄く表示します。目安であり、将来を保証するものではありません。</div>
-<div id="autoFibInfo" style="font-size:16px;line-height:1.65;margin-top:6px">計算中…</div>
 </section>
 <section class="card" id="chartCard">
 <div class="row" id="tfBtns">
@@ -215,7 +216,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v18 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v19 / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -339,7 +340,9 @@ async function fetchAux(){
  for(const bar of["1D","4H","1H"]){
   try{const cs=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar="+bar+"&limit=300"));
    if(bar==="4H"||bar==="1H"){autoFib[bar]=computeAutoFib(cs,bar);updateAutoFibPanel();}
-   emaGuide[bar]={e25:lastEMA(cs,25),e50:lastEMA(cs,50),e200:lastEMA(cs,200)};}catch(e){}
+   emaGuide[bar]={e25:lastEMA(cs,25),e50:lastEMA(cs,50),e200:lastEMA(cs,200)};}catch(e){
+   if((bar==="4H"||bar==="1H")&&!autoFib[bar]){const el=document.getElementById("autoFibInfo");
+    if(el&&!autoFib["4H"]&&!autoFib["1H"])el.textContent="フィボ自動：データ再取得中…（30秒ごとに自動で再試行します）";}}
  }
  updateGuide();
 }
@@ -883,8 +886,12 @@ function drawChart(){
    ctx.strokeStyle=cc;ctx.globalAlpha=.75;ctx.lineWidth=1.2;ctx.setLineDash([6,4]);
    ctx.beginPath();ctx.moveTo(bandStartX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
   ctx.restore();
-  const ey=y(a.entry);if(ey>=0&&ey<=priceH)labelBg(ctx,(bar==="4H"?"自4H":"自1H")+"70% "+fmt(a.entry,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-3,ey-4)),bar==="4H"?"#e0aaff":"#7dd3fc");
-  for(const [val,lab,cc] of[[a.eVal,"E","#4ade80"],[a.vVal,"V","#4dd0e1"]]){const yy=y(val);if(yy>=0&&yy<=priceH)labelBg(ctx,(bar==="4H"?"4H":"1H")+lab+" "+fmt(val,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-3,yy-4)),cc);}
+  const labOff=bar==="4H"?0:15;
+  const edgeLab=(val,txt,cc)=>{const yy=y(val);const off=yy<0?"▲ ":yy>priceH?"▼ ":"";
+   const ly=Math.max(13+labOff,Math.min(priceH-3-(15-labOff),yy-4+labOff));
+   labelBg(ctx,off+txt,Math.min(bandEndX-118,bandStartX+4),ly,cc);};
+  edgeLab(a.entry,(bar==="4H"?"自4H":"自1H")+"70% "+fmt(a.entry,0),bar==="4H"?"#e0aaff":"#7dd3fc");
+  for(const [val,lab,cc] of[[a.eVal,"E","#4ade80"],[a.vVal,"V","#4dd0e1"]])edgeLab(val,(bar==="4H"?"4H":"1H")+lab+" "+fmt(val,0),cc);
  }}
  // wall labels (nearest each side)
  const midP=ticker?+ticker.last+OFFSET:(hi+lo)/2;

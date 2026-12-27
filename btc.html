@@ -209,7 +209,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v13 / 全画面で価格スケール自動調整・帯は未来側の半分まで / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v14 / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -717,8 +717,9 @@ function drawChart(){
  const totalSlots=cs.length+FUTURE_BARS;
  const x=i=>plotW*(i+0.5)/totalSlots, cw=Math.max(3,plotW/totalSlots*0.68);
  const latestX=x(cs.length-1);
- const bandStartX=latestX+cw/2+2;
- const bandEndX=bandStartX+(plotW-bandStartX)/2; // 帯は現在地と右端価格表示の半分まで
+ const futureStartX=latestX+cw/2+2;
+ const bandStartX=futureStartX+(plotW-futureStartX)/2; // 帯は現在地と右端価格表示の右半分だけ（現在地付近は空ける）
+ const bandEndX=plotW;
  // 未来側の余白をうっすら区切る
  ctx.fillStyle="rgba(255,255,255,.035)";ctx.fillRect(latestX+cw/2+2,0,plotW-latestX-cw/2-2,priceH);
  ctx.strokeStyle="rgba(255,215,94,.35)";ctx.lineWidth=1;ctx.setLineDash([3,5]);
@@ -727,7 +728,7 @@ function drawChart(){
  // 支持帯・抵抗帯（斜線模様で板の壁帯と区別。反応4回以上は濃く）
  const drawZoneBand=(z,color,strong)=>{
   const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)return;
-  const zx=latestX+cw/2+2; // 帯は現在地から未来側だけに表示（計算は従来通り）
+  const zx=bandStartX; // 帯は未来側の右半分だけに表示（計算は従来通り）
   ctx.save();ctx.beginPath();ctx.rect(zx,Math.max(0,yT),bandEndX-zx,Math.min(priceH,yB)-Math.max(0,yT));ctx.clip();
   ctx.fillStyle=color;ctx.globalAlpha=strong?0.08:0.04;ctx.fillRect(zx,yT,bandEndX-zx,Math.max(3,yB-yT));
   ctx.globalAlpha=strong?0.22:0.12;ctx.strokeStyle=color;ctx.lineWidth=1;
@@ -801,8 +802,8 @@ function drawChart(){
   const ser=emaSeries(all,p);ctx.strokeStyle=color;ctx.lineWidth=2.6;ctx.beginPath();let started=false,lastY=null;
   cs.forEach((c,i)=>{const yy=y(ser[off+i]);if(yy<0||yy>priceH){started=false;return;}
    if(!started){ctx.moveTo(x(i),yy);started=true;}else ctx.lineTo(x(i),yy);lastY=yy;});ctx.stroke();
-  if(lastY!==null){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(latestX,lastY);ctx.lineTo(bandEndX,lastY);ctx.stroke();ctx.restore();
-   labelBg(ctx,name,Math.min(bandEndX-58,latestX+10),Math.max(13,Math.min(priceH-4,lastY-4)),color);}}
+  if(lastY!==null){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(bandStartX,lastY);ctx.lineTo(bandEndX,lastY);ctx.stroke();ctx.restore();
+   labelBg(ctx,name,Math.min(bandEndX-58,bandStartX+4),Math.max(13,Math.min(priceH-4,lastY-4)),color);}}
  // trendline (thick, labelled)
  if(false){ctx.strokeStyle="#4dd0e1";ctx.lineWidth=4;ctx.beginPath();let tStarted=false,tLastY=null;
  const stepMs=cs.length>1?cs[cs.length-1].t-cs[cs.length-2].t:0;
@@ -811,29 +812,29 @@ function drawChart(){
   if(yy<-60||yy>priceH+60){tStarted=false;continue;}
   if(!tStarted){ctx.moveTo(x(i),yy);tStarted=true;}else ctx.lineTo(x(i),yy);
   if(i===cs.length-1&&yy>=0&&yy<=priceH)tLastY=yy;}ctx.stroke();
- if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(bandEndX-118,latestX+10),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");}
+ if(tLastY!==null)labelBg(ctx,"高値ライン "+fmt(trendlinePrice(Date.now()),0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-4,tLastY-6)),"#4dd0e1");}
  // fib lines ON TOP of everything, very thin, staggered labels
  const fibLevels=[0,0.236,0.382,0.5,0.618,0.7,0.786,1];
  if(showBuiltin)fibLevels.forEach((p,idx)=>{
   const price=fibPrice(p),yy=y(price);if(yy<0||yy>priceH)return;
   const is70=p===0.7;
   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1:0.7;
-  ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bandStartX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();
   if(!is70)return; const lx=4;
   labelBg(ctx,"フィボ 70% "+fmt(price),lx,Math.max(13,Math.min(priceH-3,yy-4)),is70?"#ffd75e":"#e0aaff");});
  // wall labels (nearest each side)
  const midP=ticker?+ticker.last+OFFSET:(hi+lo)/2;
  const nearest=(arr)=>arr.slice().sort((u,v)=>Math.abs((u.low+u.high)/2-midP)-Math.abs((v.low+v.high)/2-midP))[0];
  const bw=nearest(walls.buy),sw=nearest(walls.sell);
- if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(bandEndX-118,latestX+10),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
- if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(bandEndX-118,latestX+10),Math.max(13,y(sw.high)-4),"#ff7b7b");
+ if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(bandEndX-118,bandStartX+4),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
+ if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,y(sw.high)-4),"#ff7b7b");
  // SAR dots (bigger, outlined)
  const sar=sarSeries(all);
  cs.forEach((c,i)=>{const yy=y(sar[off+i]);if(yy<0||yy>priceH)return;
   ctx.fillStyle="#ff9800";ctx.strokeStyle="#111";ctx.lineWidth=1;
   ctx.beginPath();ctx.arc(x(i),yy,3.4,0,7);ctx.fill();ctx.stroke();});
  if(cs.length){const yy=y(sar[off+cs.length-1]);
-  if(yy>=0&&yy<=priceH)labelBg(ctx,"SAR",Math.min(plotW-40,latestX+10),Math.max(13,Math.min(priceH-3,yy-8)),"#ff9800");}
+  if(yy>=0&&yy<=priceH)labelBg(ctx,"SAR",Math.min(plotW-40,bandStartX+4),Math.max(13,Math.min(priceH-3,yy-8)),"#ff9800");}
  drawings.forEach(d=>drawOne(ctx,d,false));
  if(drawPreview)drawOne(ctx,drawPreview,true);
  // price axis (draggable strip: slide up = wider spacing, down = narrower)
@@ -847,18 +848,18 @@ function drawChart(){
  labelBg(ctx,"↕価格ズーム",Math.max(4,plotW-92),14,"#ffd75e");
  if(priceZoom!==1||priceCenter!==null)labelBg(ctx,"価格手動中 ×"+fmt(priceZoom,1),4,14,"#ffd75e");
  // 右余白（未来側）は残したまま、その上に延長線を最前面で描き直す（余白に潜り込ませない）
- if(showBuiltin){ctx.save();ctx.beginPath();ctx.rect(latestX,0,bandEndX-latestX,priceH);ctx.clip();
+ if(showBuiltin){ctx.save();ctx.beginPath();ctx.rect(bandStartX,0,bandEndX-bandStartX,priceH);ctx.clip();
   fibLevels.forEach(p=>{const yy=y(fibPrice(p));if(yy<0||yy>priceH)return;const is70=p===0.7;
-   ctx.strokeStyle="rgba(0,0,0,.85)";ctx.lineWidth=(is70?1:0.7)+2.2;ctx.beginPath();ctx.moveTo(latestX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();
-   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1.4:1;ctx.beginPath();ctx.moveTo(latestX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();});
+   ctx.strokeStyle="rgba(0,0,0,.85)";ctx.lineWidth=(is70?1:0.7)+2.2;ctx.beginPath();ctx.moveTo(bandStartX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();
+   ctx.strokeStyle=is70?"#ffd75e":"#e0aaff";ctx.lineWidth=is70?1.4:1;ctx.beginPath();ctx.moveTo(bandStartX,yy);ctx.lineTo(bandEndX,yy);ctx.stroke();});
   ctx.restore();}
- if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(bandEndX-118,latestX+10),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
- if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(bandEndX-118,latestX+10),Math.max(13,y(sw.high)-4),"#ff7b7b");
+ if(bw&&y(bw.low)>=0&&y(bw.high)<=priceH)labelBg(ctx,"買い壁 "+fmt(bw.low,0)+"〜"+fmt(bw.high,0),Math.min(bandEndX-118,bandStartX+4),Math.min(priceH-3,y(bw.low)+14),"#6db3ff");
+ if(sw&&y(sw.low)>=0&&y(sw.high)<=priceH)labelBg(ctx,"売り壁 "+fmt(sw.low,0)+"〜"+fmt(sw.high,0),Math.min(bandEndX-118,bandStartX+4),Math.max(13,y(sw.high)-4),"#ff7b7b");
 
  // 帯ラベル（左側）と、帯×板の壁の重なり強調（金色・太枠・★ラベルで必ず分かるように）
  for(const [list,name,color] of[[zones.res,"抵抗帯","#e879f9"],[zones.sup,"支持帯","#2dd4bf"]]){
   for(const z of list){if(z.reactions<4)continue;const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)continue;
-   labelBg(ctx,`${name}×${z.reactions} ${fmt(z.low,0)}〜${fmt(z.high,0)}`,Math.min(bandEndX-118,latestX+10),Math.max(13,Math.min(priceH-3,(yT+yB)/2+3)),color);}}
+   labelBg(ctx,`${name}×${z.reactions} ${fmt(z.low,0)}〜${fmt(z.high,0)}`,Math.min(bandEndX-118,bandStartX+4),Math.max(13,Math.min(priceH-3,(yT+yB)/2+3)),color);}}
  for(const o of zoneWallOverlaps().slice(0,2)){
   const yT=y(o.hi),yB=y(o.lo);if(yB<0||yT>priceH)continue;
   ctx.save();
@@ -868,7 +869,7 @@ function drawChart(){
   ctx.restore();
   const txt=`★重なり ${o.kind}×${o.zone.reactions}`;
   ctx.font="bold 11px sans-serif";const tw=ctx.measureText(txt).width;
-  const tx=Math.min(bandEndX-tw-4,latestX+10),ty=Math.max(16,Math.min(priceH-6,(yT+yB)/2+4));
+  const tx=Math.min(bandEndX-tw-4,bandStartX+4),ty=Math.max(16,Math.min(priceH-6,(yT+yB)/2+4));
   ctx.fillStyle="#ffd75e";ctx.fillRect(tx-5,ty-12,tw+10,16);
   ctx.strokeStyle="#111";ctx.lineWidth=1.4;ctx.strokeRect(tx-5,ty-12,tw+10,16);
   ctx.fillStyle="#111";ctx.fillText(txt,tx,ty);}

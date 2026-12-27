@@ -50,6 +50,7 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 canvas{width:100%;display:block}
 #chart{height:64vh;min-height:440px}
 #rsiChart{height:90px}
+#fibChart{height:340px;background:#141416;border-radius:10px}
 #banner{display:none;background:#7a1010;border:2px solid #ff5555;border-radius:12px;padding:12px;font-weight:700;margin:10px 0}
 #banner.show{display:block}
 #banner.info{background:#123a6b;border-color:#4da3ff}
@@ -159,6 +160,13 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div id="emaInfo" class="small"></div>
 </section>
 
+<section class="card" id="fibChartCard" style="border:2px solid #e0aaff">
+<h2>📐 フィボナッチ専用チャート（4時間足・1時間足）</h2>
+<div class="small"><b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。4Hと1Hが同じ価格の時はラベルを上下にずらして両方表示します。</div>
+<canvas id="fibChart"></canvas>
+<div id="fibChartInfo" class="small" style="margin-top:6px">計算中…</div>
+</section>
+
 <section class="card">
 <h2>15分足 RSI(14)</h2>
 <div id="rsiInfo">---</div>
@@ -196,7 +204,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v35 / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v36 / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -280,6 +288,7 @@ async function fetchTicker(){
   try{updateWallArrow();}catch(e){}
   try{updateEAPanel();}catch(e){}
   try{drawChart();}catch(e){}
+  try{drawFibChart();}catch(e){}
   try{if(candles15.length){const lc=candles15[candles15.length-1];if(Date.now()-lc.t<15*60*1000){lc.c=last;updateRSI();}}}catch(e){}
  }catch(e){
   const ago=lastTickerOk?`（最終更新 ${new Date(lastTickerOk).toLocaleTimeString("ja-JP")}）`:"";
@@ -319,7 +328,7 @@ async function fetchAux(){
  catch(e){}
  for(const bar of["1D","4H","1H"]){
   try{const cs=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar="+bar+"&limit=300"));
-   if(bar==="4H"||bar==="1H"){autoFib[bar]=computeAutoFib(cs,bar);updateAutoFibPanel();}
+   if(bar==="4H"||bar==="1H"){autoFib[bar]=computeAutoFib(cs,bar);autoFibCandles[bar]=cs;updateAutoFibPanel();drawFibChart();}
    emaGuide[bar]={e25:lastEMA(cs,25),e200:lastEMA(cs,200)};}catch(e){
    if((bar==="4H"||bar==="1H")&&!autoFib[bar]){const el=document.getElementById("autoFibInfo");
     if(el&&!autoFib["4H"]&&!autoFib["1H"])el.textContent="フィボ自動：データ再取得中…（30秒ごとに自動で再試行します）";}}
@@ -357,7 +366,7 @@ function updateFibInfo(){
 }
 
 // auto-fib-ev-v1: 直近1週間・4H/1Hフィボ自動描画 + E/V計算値
-let autoFib={};
+let autoFib={},autoFibCandles={};
 function computeAutoFib(cs,bar){
  const conf=cs.filter(c=>c.confirm); if(conf.length<10)return null;
  const latest=conf[conf.length-1].t;
@@ -394,6 +403,68 @@ function updateAutoFibPanel(){
    `決済目安 E計算値 <b style="color:#4ade80">${fmt(a.eVal)}</b> ／ V計算値 <b style="color:#4dd0e1">${fmt(a.vVal)}</b>　損切り目安 ${fmt(a.stop)}`);
  }
  el.innerHTML=parts.join('<hr style="border-color:#333;margin:8px 0">');
+}
+
+function drawFibChart(){
+ const cv=document.getElementById("fibChart"); if(!cv)return;
+ const info=document.getElementById("fibChartInfo");
+ const a4=autoFib["4H"],a1=autoFib["1H"];
+ const W=cv.clientWidth||320,H=340,dpr=window.devicePixelRatio||1;
+ if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+ const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,W,H);ctx.fillStyle="#141416";ctx.fillRect(0,0,W,H);
+ if(!a4&&!a1){ctx.fillStyle="#bbb";ctx.font="15px sans-serif";ctx.fillText("フィボ自動：計算中…",12,30);return;}
+ const cur=ticker?+ticker.last+OFFSET:null;
+ const vals=[];
+ for(const a of[a4,a1])if(a)vals.push(a.low,a.high,a.entry,a.eVal,a.vVal,a.stop);
+ if(cur!==null)vals.push(cur);
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
+ const padL=8,padR=76,padT=18,padB=18,plotW=W-padL-padR,plotH=H-padT-padB;
+ const y=p=>padT+(hi-p)/(hi-lo)*plotH;
+ // faint 4H candles (直近1週間) as background
+ const cs=(autoFibCandles["4H"]||[]).filter(c=>c.confirm).slice(-42);
+ if(cs.length>1){const step=plotW/cs.length,bw=Math.max(2,step*0.55);
+  cs.forEach((c,i)=>{const cx=padL+step*i+step/2;const up=c.c>=c.o;
+   ctx.strokeStyle=up?"rgba(45,212,191,.45)":"rgba(255,126,182,.45)";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(cx,y(c.h));ctx.lineTo(cx,y(c.l));ctx.stroke();
+   const yt=y(Math.max(c.o,c.c)),yb=y(Math.min(c.o,c.c));
+   ctx.fillRect(cx-bw/2,yt,bw,Math.max(1.5,yb-yt));});}
+ const label=(txt,x,yy,color)=>{ctx.font="bold 11px sans-serif";const w=ctx.measureText(txt).width+8;
+  ctx.fillStyle="rgba(0,0,0,.82)";ctx.fillRect(x,yy-9,w,15);
+  ctx.fillStyle=color;ctx.fillText(txt,x+4,yy+3);};
+ const drawSet=(a,bar)=>{
+  if(!a)return;const col=bar==="4H"?"#e0aaff":"#7dd3fc";const off=bar==="4H"?0:14;
+  // entry zone
+  ctx.fillStyle=bar==="4H"?"rgba(224,170,255,.10)":"rgba(125,211,252,.08)";
+  ctx.fillRect(padL,y(a.zoneHi),plotW,Math.max(3,y(a.zoneLo)-y(a.zoneHi)));
+  for(const lv of a.levels){
+   const yy=y(lv.price),is70=lv.p===0.7;
+   ctx.strokeStyle=col;ctx.globalAlpha=is70?1:0.5;ctx.lineWidth=is70?2.4:1;
+   ctx.setLineDash(bar==="1H"&&!is70?[5,4]:[]);
+   ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();
+   ctx.setLineDash([]);ctx.globalAlpha=1;
+   if([0,0.618,0.7,0.786,1].includes(lv.p))
+    label((bar==="4H"?"4H ":"1H ")+(lv.p*100).toFixed(lv.p===0.7?0:1)+"% "+fmt(lv.price,0),
+     bar==="4H"?padL+2:padL+plotW-118,Math.max(14,Math.min(H-6,yy-3+off)),col);
+  }
+  for(const [val,lab,cc] of[[a.eVal,"E計算","#4ade80"],[a.vVal,"V計算","#4dd0e1"]]){
+   const yy=y(val);ctx.strokeStyle=cc;ctx.lineWidth=1.8;ctx.setLineDash([8,5]);
+   ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();ctx.setLineDash([]);
+   label((bar==="4H"?"4H ":"1H ")+lab+" "+fmt(val,0),bar==="4H"?padL+2:padL+plotW-118,
+    Math.max(14,Math.min(H-6,yy-3+off)),cc);
+  }
+ };
+ drawSet(a4,"4H");drawSet(a1,"1H");
+ if(cur!==null){const yy=y(cur);ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();
+  label("現在 "+fmt(cur,0),padL+plotW-92,Math.max(14,Math.min(H-6,yy-12)),"#ffd75e");}
+ // price axis
+ ctx.fillStyle="#ccc";ctx.font="10px sans-serif";
+ for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,0),padL+plotW+5,y(p)+3);}
+ if(info){
+  const part=(a,name)=>a?`<b>${name}</b> ${a.up?"▲押し目買い":"▼戻り売り"} 入口70% <b>${fmt(a.entry)}</b>／E ${fmt(a.eVal)}／V ${fmt(a.vVal)}／損切り目安 ${fmt(a.stop)}`:`<b>${name}</b> 計算中…`;
+  info.innerHTML=part(a4,"4時間足")+"<br>"+part(a1,"1時間足");
+ }
 }
 function trendlinePrice(now){
  const t1=Date.parse("2026-12-10T05:00:00+09:00"),t2=Date.parse("2026-12-21T09:00:00+09:00");
@@ -1049,7 +1120,7 @@ $("drawMenu").addEventListener("click",e=>{
  drawChart();
 });
 saveShowBuiltin();
-window.addEventListener("resize",()=>{drawChart();updateRSI();});
+window.addEventListener("resize",()=>{drawChart();updateRSI();drawFibChart();});
 updateFibInfo();
 
 // us-indicator-v1: 米重要指標（雇用/CPI/FOMC）の次回・結果・ズレ・過去傾向

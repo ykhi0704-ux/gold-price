@@ -52,6 +52,17 @@ canvas{width:100%;display:block}
 #rsiChart{height:90px}
 #fibChart{height:340px;background:#141416;border-radius:10px}
 #trendChart{height:360px;background:#141416;border-radius:10px}
+
+/* subchart-fullscreen-v1: フィボ／トレンド転換手法専用チャート全画面 */
+.subFsBtn{background:#f5c542;color:#111;border:2px solid #ffd75e;font-weight:800;font-size:16px;padding:10px 16px;margin-left:auto;white-space:nowrap}
+#fibChartCard.fs,#trendChartCard.fs{position:fixed;inset:0;z-index:999;margin:0;border:0;border-radius:0;overflow:hidden;background:#111;padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+#fibChartCard.fs .fsHide,#trendChartCard.fs .fsHide{display:none!important}
+#fibChartCard.fs h2,#trendChartCard.fs h2{font-size:16px;margin:0;flex:0 0 auto}
+#fibChartCard.fs #fibTfBtns,#trendChartCard.fs #trendTfBtns{gap:5px;flex-wrap:nowrap;overflow-x:auto;flex:0 0 auto;padding-bottom:2px}
+#fibChartCard.fs #fibTfBtns button,#trendChartCard.fs #trendTfBtns button{padding:6px 9px;font-size:14px;white-space:nowrap}
+#fibChartCard.fs #fibChart,#trendChartCard.fs #trendChart{flex:1 1 auto;height:auto;min-height:0;width:100%}
+#fibChartCard.fs #fibLiveInfo,#trendChartCard.fs #trendLiveInfo{flex:0 0 auto}
+#fibChartCard.fs #fibChartInfo,#trendChartCard.fs #trendChartInfo{flex:0 1 auto;max-height:20dvh;overflow-y:auto}
 .tcHit{font-size:17px;font-weight:800;line-height:1.55}
 .tcWait{font-size:15px;color:#bbb;line-height:1.55}
 #banner{display:none;background:#7a1010;border:2px solid #ff5555;border-radius:12px;padding:12px;font-weight:700;margin:10px 0}
@@ -166,8 +177,8 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 
 <section class="card" id="fibChartCard" style="border:2px solid #e0aaff">
 <h2>📐 フィボナッチ専用チャート（15分足・1時間足・4時間足）</h2>
-<div class="row" id="fibTfBtns" style="margin:6px 0"><button type="button" data-fibtf="15m">15分足</button><button type="button" data-fibtf="1H">1時間足</button><button type="button" data-fibtf="4H">4時間足</button><button type="button" data-fibtf="all" class="on">全部</button></div>
-<div class="small"><b style="color:#fb923c">┅ 15分足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。時間足ボタンを押すと、その時間足の直近高値・直近安値で引いたフィボとE計算値・V計算値だけを表示します（全部＝3つ同時）。同じ価格の時はラベルを上下にずらして表示します。</div>
+<div class="row" id="fibTfBtns" style="margin:6px 0"><button type="button" data-fibtf="15m">15分足</button><button type="button" data-fibtf="1H">1時間足</button><button type="button" data-fibtf="4H">4時間足</button><button type="button" data-fibtf="all" class="on">全部</button><button type="button" id="fibFsBtn" class="subFsBtn">⛶ 全画面</button></div>
+<div class="small fsHide"><b style="color:#fb923c">┅ 15分足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。時間足ボタンを押すと、その時間足の直近高値・直近安値で引いたフィボとE計算値・V計算値だけを表示します（全部＝3つ同時）。同じ価格の時はラベルを上下にずらして表示します。</div>
 <canvas id="fibChart"></canvas>
 <div id="fibLiveInfo" style="font-size:17px;font-weight:800;color:#ffd75e;margin-top:6px">現在価格 取得中…</div>
 <div id="fibChartInfo" class="small" style="margin-top:6px">計算中…</div>
@@ -175,9 +186,9 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 
 <section class="card" id="trendChartCard" style="border:2px solid #a78bfa">
 <h2>📐 トレンド転換手法専用チャート</h2>
-<div class="small">公開動画から読み取れた骨格（レンジブレイク＋リテスト、ダブルボトム／ダブルトップ、水平ゾーン、トレンドライン、フラッグ）を15分足・1時間足・4時間足で切り替え表示できる形に機械化した表示です。数値条件はモコの仮説設定で、メンバー限定内容そのものではありません。「逆算ゾーン」は、投影利確と損切り目安から逆算してリスクリワード1：1.5以上になる価格帯として表示します。形の検出は目安で、エントリー指示ではありません。</div>
-<div class="row" id="trendTfBtns" style="margin:6px 0"><button type="button" data-trendtf="15m">15分足</button><button type="button" data-trendtf="1H" class="on">1時間足</button><button type="button" data-trendtf="4H">4時間足</button></div>
-<div class="legend"><span><b style="color:#4ade80">■ 逆算ゾーン（上）</b></span><span><b style="color:#ff7b7b">■ 逆算ゾーン（下）</b></span><span><b style="color:#a78bfa">━ レンジ水準</b></span><span><b style="color:#4dd0e1">━ トレンドライン</b></span><span><b style="color:#fb923c">□ フラッグ</b></span><span><b style="color:#ffd75e">━ 現在価格</b></span></div>
+<div class="small fsHide">公開動画から読み取れた骨格（レンジブレイク＋リテスト、ダブルボトム／ダブルトップ、水平ゾーン、トレンドライン、フラッグ）を15分足・1時間足・4時間足で切り替え表示できる形に機械化した表示です。数値条件はモコの仮説設定で、メンバー限定内容そのものではありません。「逆算ゾーン」は、投影利確と損切り目安から逆算してリスクリワード1：1.5以上になる価格帯として表示します。形の検出は目安で、エントリー指示ではありません。</div>
+<div class="row" id="trendTfBtns" style="margin:6px 0"><button type="button" data-trendtf="15m">15分足</button><button type="button" data-trendtf="1H" class="on">1時間足</button><button type="button" data-trendtf="4H">4時間足</button><button type="button" id="trendFsBtn" class="subFsBtn">⛶ 全画面</button></div>
+<div class="legend fsHide"><span><b style="color:#4ade80">■ 逆算ゾーン（上）</b></span><span><b style="color:#ff7b7b">■ 逆算ゾーン（下）</b></span><span><b style="color:#a78bfa">━ レンジ水準</b></span><span><b style="color:#4dd0e1">━ トレンドライン</b></span><span><b style="color:#fb923c">□ フラッグ</b></span><span><b style="color:#ffd75e">━ 現在価格</b></span></div>
 <canvas id="trendChart"></canvas>
 <div id="trendLiveInfo" style="font-size:17px;font-weight:800;color:#ffd75e;margin-top:6px">現在価格 取得中…</div>
 <div id="trendChartInfo" style="margin-top:6px">計算中…</div>
@@ -220,7 +231,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v42 / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v43 / フィボ専用チャート・トレンド転換手法専用チャート全画面ボタン追加（チャートを画面いっぱいに表示） / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -432,7 +443,7 @@ function drawFibChart(){
  const cv=document.getElementById("fibChart"); if(!cv)return;
  const info=document.getElementById("fibChartInfo");
  const bars=fibTfSel==="all"?["15m","1H","4H"]:[fibTfSel];
- const W=cv.clientWidth||320,H=340,dpr=window.devicePixelRatio||1;
+ const W=cv.clientWidth||320,H=cv.clientHeight||340,dpr=window.devicePixelRatio||1;
  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);ctx.fillStyle="#141416";ctx.fillRect(0,0,W,H);
@@ -650,7 +661,7 @@ function drawTrendChart(){
  const d1=emaGuide["1D"];
  const biasDir=d1&&Number.isFinite(d1.e50)&&cur!==null?(cur>d1.e50?1:-1):0;
  const r=computeTrendPatterns(cs,cur,biasDir,(typeof zones!=="undefined")?zones:null);
- const W=cv.clientWidth||320,H=360,dpr=window.devicePixelRatio||1;
+ const W=cv.clientWidth||320,H=cv.clientHeight||360,dpr=window.devicePixelRatio||1;
  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);ctx.fillStyle="#141416";ctx.fillRect(0,0,W,H);
@@ -1323,6 +1334,32 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("fullscreenchange",()=>{
  if(!document.fullscreenElement&&$("chartCard").classList.contains("fs")){
   $("chartCard").classList.remove("fs");$("fsBtn").textContent="⛶ 全画面";setTimeout(drawChart,60);}});
+// subchart-fullscreen-v1: フィボ／トレンド転換手法専用チャート全画面
+function setSubFullscreen(cardId,btnId,drawFn,on){
+ const card=$(cardId),btn=$(btnId);if(!card||!btn)return;
+ card.classList.toggle("fs",on);
+ btn.textContent=on?"✕ 全画面を閉じる":"⛶ 全画面";
+ if(on&&card.requestFullscreen){card.requestFullscreen().catch(()=>{});}
+ if(!on&&document.fullscreenElement===card){document.exitFullscreen().catch(()=>{});}
+ setTimeout(()=>{try{drawFn();}catch(e){}},60);
+ setTimeout(()=>{try{drawFn();}catch(e){}},350);
+}
+[["fibChartCard","fibFsBtn",()=>drawFibChart()],["trendChartCard","trendFsBtn",()=>drawTrendChart()]].forEach(([cardId,btnId,drawFn])=>{
+ const btn=$(btnId);if(btn)btn.onclick=()=>setSubFullscreen(cardId,btnId,drawFn,!$(cardId).classList.contains("fs"));
+});
+document.addEventListener("keydown",e=>{
+ if(e.key!=="Escape")return;
+ if($("fibChartCard").classList.contains("fs"))setSubFullscreen("fibChartCard","fibFsBtn",()=>drawFibChart(),false);
+ if($("trendChartCard").classList.contains("fs"))setSubFullscreen("trendChartCard","trendFsBtn",()=>drawTrendChart(),false);
+});
+document.addEventListener("fullscreenchange",()=>{
+ if(document.fullscreenElement)return;
+ [["fibChartCard","fibFsBtn",()=>drawFibChart()],["trendChartCard","trendFsBtn",()=>drawTrendChart()]].forEach(([cardId,btnId,drawFn])=>{
+  const card=$(cardId);
+  if(card&&card.classList.contains("fs")){card.classList.remove("fs");$(btnId).textContent="⛶ 全画面";setTimeout(()=>{try{drawFn();}catch(e){}},60);}
+ });
+});
+
 (function(){
  const cv=$("chart");let downX=0,downY=0,dragging=false,longTimer=null,startOffset=0,moved=false;
  let axisDrag=false,startZoom=1,startCenter=null,startRange=0,startPriceH=1,drawStart=null;

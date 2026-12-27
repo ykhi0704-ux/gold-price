@@ -209,7 +209,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v7 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v8 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -744,6 +744,20 @@ function drawChart(){
  if(showBuiltin){const a=fibPrice(0.618),b=fibPrice(0.786);
  ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(0,y(Math.max(a,b)),plotW,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
 
+ // volume + average line
+ const maxVol=Math.max(...cs.map(c=>c.vol),1);
+ cs.forEach((c,i)=>{const vh=c.vol/maxVol*volH;ctx.fillStyle=c.c>=c.o?"rgba(38,194,129,.9)":"rgba(255,85,85,.9)";
+  ctx.fillRect(x(i)-cw/2,H-24-vh,cw,vh);});
+ const volAvg=cs.reduce((sum,c)=>sum+c.vol,0)/cs.length;
+ const vAy=H-24-(volAvg/maxVol*volH);
+ ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
+ ctx.beginPath();ctx.moveTo(0,vAy);ctx.lineTo(plotW,vAy);ctx.stroke();ctx.setLineDash([]);
+ labelBg(ctx,"出来高",4,H-28,"#ffd75e");
+ // candles
+ cs.forEach((c,i)=>{const up=c.c>=c.o;ctx.strokeStyle=up?"#26c281":"#ff5555";ctx.fillStyle=ctx.strokeStyle;
+  ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x(i),y(c.h));ctx.lineTo(x(i),y(c.l));ctx.stroke();
+  const top=y(Math.max(c.o,c.c)),bot=y(Math.min(c.o,c.c));
+  ctx.fillRect(x(i)-cw/2,top,cw,Math.max(2,bot-top));});
  // FVG（フェアバリューギャップ）: 3本足の空洞を黄色帯で表示。未埋め=濃い黄色、部分埋め=中間、完全埋め=薄い黄色
  const fvgList=[];
  for(let i=2;i<candles.length;i++){
@@ -762,10 +776,8 @@ function drawChart(){
  for(const f of fvgList){
   const vi=f.i-off; if(vi<-2||vi>cs.length)continue;
   const yT=y(f.top),yB=y(f.bot); if(yB<0||yT>priceH)continue;
-  const x0=Math.max(0,x(Math.max(0,vi-1))-cw/2);
-  let x1=plotW;
-  if(f.fillIdx>=0){const vf=f.fillIdx-off; if(vf<0)continue; x1=Math.min(plotW,x(Math.min(vf,cs.length-1))+cw/2);}
-  if(x1<=x0)continue;
+  const midVi=vi-1; if(midVi<0||midVi>=cs.length)continue;
+  const x0=x(midVi)-cw/2, x1=x(midVi)+cw/2;
   const filled=f.fillIdx>=0;
   ctx.save();
   ctx.fillStyle=filled?"rgba(255,215,0,.07)":(f.partial?"rgba(255,215,0,.22)":"rgba(255,215,0,.42)");
@@ -775,22 +787,8 @@ function drawChart(){
   if(!filled)ctx.setLineDash([]);
   ctx.strokeRect(x0,yT,x1-x0,Math.max(2,yB-yT));
   ctx.restore();
-  if(!filled&&vi>=0&&vi<cs.length)labelBg(ctx,"FVG"+(f.partial?"(一部埋め)":"(未埋め)"),Math.min(plotW-86,x0+2),Math.max(13,Math.min(priceH-3,yT-3)),"#ffd700");
+  if(!filled&&vi>=0&&vi<cs.length)labelBg(ctx,"FVG"+(f.partial?"(一部埋め)":"(未埋め)"),Math.min(plotW-86,x0+cw+2),Math.max(13,Math.min(priceH-3,yT-3)),"#ffd700");
  }
- // volume + average line
- const maxVol=Math.max(...cs.map(c=>c.vol),1);
- cs.forEach((c,i)=>{const vh=c.vol/maxVol*volH;ctx.fillStyle=c.c>=c.o?"rgba(38,194,129,.9)":"rgba(255,85,85,.9)";
-  ctx.fillRect(x(i)-cw/2,H-24-vh,cw,vh);});
- const volAvg=cs.reduce((sum,c)=>sum+c.vol,0)/cs.length;
- const vAy=H-24-(volAvg/maxVol*volH);
- ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
- ctx.beginPath();ctx.moveTo(0,vAy);ctx.lineTo(plotW,vAy);ctx.stroke();ctx.setLineDash([]);
- labelBg(ctx,"出来高",4,H-28,"#ffd75e");
- // candles
- cs.forEach((c,i)=>{const up=c.c>=c.o;ctx.strokeStyle=up?"#26c281":"#ff5555";ctx.fillStyle=ctx.strokeStyle;
-  ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x(i),y(c.h));ctx.lineTo(x(i),y(c.l));ctx.stroke();
-  const top=y(Math.max(c.o,c.c)),bot=y(Math.min(c.o,c.c));
-  ctx.fillRect(x(i)-cw/2,top,cw,Math.max(2,bot-top));});
  const all=candles;
  // EMA (on top of candles, with end labels)
  for(const [p,color,name] of[[25,"#4da3ff","EMA25"],[200,"#ff7eb6","EMA200"]]){

@@ -91,12 +91,6 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 .flowAmt{font-size:15px;font-weight:700;margin-top:2px}
 @media(max-width:560px){.flowRow{grid-template-columns:76px 1fr}.flowLabel{font-size:15px}#flowVerdict{font-size:23px}}
 
-/* rsi-future-zone-v1 */
-.rsiFutureGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-@media(max-width:560px){.rsiFutureGrid{grid-template-columns:1fr}}
-.rsiFutureBox{background:#141416;border:1px solid #444;border-radius:10px;padding:8px;font-size:15px;line-height:1.55}
-.rsiFutureBox h3{margin:0 0 4px;font-size:16px}
-.rsiFutureBox b{font-size:17px}
 </style>
 </head>
 <body>
@@ -188,14 +182,11 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 </section>
 
 <section class="card" id="fibChartCard" style="border:2px solid #e0aaff">
-<h2>📐 フィボナッチ専用チャート（4時間足・1時間足）＋RSI未来ゾーン</h2>
+<h2>📐 フィボナッチ専用チャート（4時間足・1時間足）</h2>
 <div class="small"><b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。4Hと1Hが同じ価格の時はラベルを上下にずらして両方表示します。</div>
-<div class="small" style="margin-top:4px">RSI未来ゾーン：<b style="color:#ff5555">● 1分足＝赤</b>　<b style="color:#ffd75e">● 5分足＝黄色</b>　<b style="color:#4ade80">● 15分足＝緑</b>　丸い点の列が境界価格（下の点以下で引けたらRSI20以下／上の点以上で引けたらRSI80以上）、ゾーンの塗りは薄く表示。形成中の足が残り時間内にその価格以下・以上で引けたら、RSI(14)が20以下・80以上になる境界価格です（到達しただけでは確定しません）。</div>
 <canvas id="fibChart"></canvas>
 <div id="fibLiveInfo" style="font-size:17px;font-weight:800;color:#ffd75e;margin-top:6px">現在価格 取得中…</div>
 <div id="fibChartInfo" class="small" style="margin-top:6px">計算中…</div>
-<div id="rsiFutureInfo" class="rsiFutureGrid"><div class="rsiFutureBox">RSI未来ゾーン計算中…</div></div>
-<div class="small" style="margin-top:6px">RSIはOKXの確定足からアプリ内で計算（Wilder方式・14期間）。未来予測ではなく、今の足の終値を仮定した逆算です。業者価格とはずれることがあります。</div>
 </section>
 
 <section class="card">
@@ -235,7 +226,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v23 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / RSIゾーンを1分=赤・5分=黄色・15分=緑の丸い点＋薄い塗りに変更 / RSI未来ゾーンをフィボ専用チャートに追加（1分/5分/15分・RSI20/80境界価格と残り時間） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v24 / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -379,62 +370,6 @@ function rsiSeries(cs,p=14){const out=new Array(cs.length).fill(null);if(cs.leng
  for(let i=p+1;i<cs.length;i++){const d=cs[i].c-cs[i-1].c;g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p;out[i]=l===0?100:100-100/(1+g/l);}
  return out;}
 
-// rsi-future-zone-v1: 形成中の足が残り時間内にいくらで引けたらRSI20/80になるかの逆算
-function rsiFutureState(cs,bar){
- const p=14,conf=(cs||[]).filter(c=>c.confirm);
- if(conf.length<=p||!cs.length)return null;
- let g=0,l=0;
- for(let i=1;i<=p;i++){const d=conf[i].c-conf[i-1].c;if(d>0)g+=d;else l-=d;}
- g/=p;l/=p;
- for(let i=p+1;i<conf.length;i++){const d=conf[i].c-conf[i-1].c;
-  g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p;}
- const step=TF_MS[bar],latest=cs[cs.length-1],now=Date.now();
- let formStart,stale=false;
- if(!latest.confirm){formStart=latest.t;stale=now>=formStart+step;}
- else{formStart=latest.t+step;stale=now>=formStart+step;}
- return {g,l,prev:conf[conf.length-1].c,remainMs:formStart+step-now,stale,p};
-}
-function rsiAtPrice(st,price){
- const d=price-st.prev,p=st.p;
- const g=(st.g*(p-1)+Math.max(d,0))/p,l=(st.l*(p-1)+Math.max(-d,0))/p;
- if(l===0)return g===0?50:100;
- return 100-100/(1+g/l);
-}
-function priceForRsi(st,target){
- const q=target/(100-target),p=st.p;
- if(st.g===0&&st.l===0)return NaN;
- if(st.l===0)return st.prev-(p-1)*st.g/q;
- if(st.g===0)return st.prev+(p-1)*q*st.l;
- return q>=st.g/st.l?st.prev+(p-1)*(q*st.l-st.g):st.prev-(p-1)*(st.g/q-st.l);
-}
-function computeRsiFuture(){
- const price=ticker&&Number.isFinite(+ticker.last)?+ticker.last+OFFSET:NaN;
- return [["1m","1分足",candles1m,"#ff5555","rgba(255,85,85,.035)"],["5m","5分足",candles5,"#ffd75e","rgba(255,215,94,.035)"],["15m","15分足",candles15,"#4ade80","rgba(74,222,128,.035)"]].map(([bar,name,cs,color,fill])=>{
-  const st=rsiFutureState(cs,bar);
-  if(!st||!Number.isFinite(price))return {bar,name,color,fill,valid:false};
-  return {bar,name,color,fill,valid:!st.stale,stale:st.stale,price,remainMs:st.remainMs,
-   rsi:rsiAtPrice(st,price),p20:priceForRsi(st,20),p80:priceForRsi(st,80)};
- });
-}
-function remainText(ms){
- const s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60);
- return m>0?`残り${m}分${String(s%60).padStart(2,"0")}秒`:`残り${s}秒`;
-}
-function updateRsiFutureInfo(zones){
- const el=document.getElementById("rsiFutureInfo");if(!el)return;
- const dec=INST.startsWith("BTC")?1:2;
- el.innerHTML=(zones||computeRsiFuture()).map(z=>{
-  if(!z.valid)return `<div class="rsiFutureBox" style="border-color:${z.color||"#444"}"><h3 style="color:${z.color||"#fff"}">● ${z.name}</h3>${z.stale?"足替わり直後・データ再取得中…":"計算中…"}</div>`;
-  const d20=z.p20-z.price,d80=z.p80-z.price;
-  const s20=z.rsi<=20?"現在すでにRSI20以下":`あと ${fmt(Math.abs(d20),dec)}ドル下`;
-  const s80=z.rsi>=80?"現在すでにRSI80以上":`あと ${fmt(Math.abs(d80),dec)}ドル上`;
-  return `<div class="rsiFutureBox" style="border-color:${z.color}"><h3 style="color:${z.color}">● ${z.name}　現在RSI <b>${fmt(z.rsi,1)}</b></h3>`+
-   `<span class="small">${remainText(z.remainMs)}の足が</span><br>`+
-   `<span style="color:${z.color}">● ▼ RSI20以下：<b>${fmt(z.p20,dec)}以下</b></span><br><span class="small">${s20}で引けたら</span><br>`+
-   `<span style="color:${z.color}">● ▲ RSI80以上：<b>${fmt(z.p80,dec)}以上</b></span><br><span class="small">${s80}で引けたら</span></div>`;
- }).join("");
-}
-
 function sarSeries(cs){const out=[];if(cs.length<2)return out;let up=cs[1].c>=cs[0].c,sar=up?cs[0].l:cs[0].h,ep=up?cs[0].h:cs[0].l,af=0.02;
  for(let i=0;i<cs.length;i++){out.push(sar);const c=cs[i];
   if(up){if(c.h>ep){ep=c.h;af=Math.min(0.2,af+0.02);}sar=sar+af*(ep-sar);
@@ -501,13 +436,11 @@ function drawFibChart(){
  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);ctx.fillStyle="#141416";ctx.fillRect(0,0,W,H);
- const rsiZones=computeRsiFuture();updateRsiFutureInfo(rsiZones);
  if(!a4&&!a1){ctx.fillStyle="#bbb";ctx.font="15px sans-serif";ctx.fillText("フィボ自動：計算中…",12,30);return;}
  const cur=ticker?+ticker.last+OFFSET:null;
  const vals=[];
  for(const a of[a4,a1])if(a)vals.push(a.low,a.high,a.entry,a.eVal,a.vVal,a.stop);
  if(cur!==null)vals.push(cur);
- for(const z of rsiZones)if(z.valid)vals.push(z.p20,z.p80);
  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
  const padL=8,padR=76,padT=18,padB=18,plotW=W-padL-padR,plotH=H-padT-padB;
  const y=p=>padT+(hi-p)/(hi-lo)*plotH;
@@ -530,10 +463,6 @@ function drawFibChart(){
    ctx.fillRect(cx-bw/2,yt,bw,Math.max(1.5,yb-yt));
    if(forming){ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.4;
     ctx.strokeRect(cx-bw/2-1.5,yt-1.5,bw+3,Math.max(1.5,yb-yt)+3);}});}
- // RSI未来ゾーンの薄い塗り（1分=赤／5分=黄色／15分=緑、濃くせず薄く重ねる）
- for(const z of rsiZones){if(!z.valid)continue;
-  ctx.fillStyle=z.fill;ctx.fillRect(padL,y(z.p20),plotW,padT+plotH-y(z.p20));
-  ctx.fillStyle=z.fill;ctx.fillRect(padL,padT,plotW,y(z.p80)-padT);}
  const label=(txt,x,yy,color)=>{ctx.font="bold 11px sans-serif";const w=ctx.measureText(txt).width+8;
   ctx.fillStyle="rgba(0,0,0,.82)";ctx.fillRect(x,yy-9,w,15);
   ctx.fillStyle=color;ctx.fillText(txt,x+4,yy+3);};
@@ -560,16 +489,6 @@ function drawFibChart(){
   }
  };
  drawSet(a4,"4H");drawSet(a1,"1H");
- // RSI未来ゾーン境界（1分=赤／5分=黄色／15分=緑の丸い点の列）
- rsiZones.forEach((z,zi)=>{if(!z.valid)return;
-  const r=z.bar==="1m"?2.6:z.bar==="5m"?3:3.4;
-  for(const [val,lab] of[[z.p20,"RSI20"],[z.p80,"RSI80"]]){
-   const yy=y(val);ctx.fillStyle=z.color;ctx.globalAlpha=.92;
-   for(let x=padL+4+zi*5;x<=padL+plotW-2;x+=15){
-    ctx.beginPath();ctx.arc(x,yy,r,0,Math.PI*2);ctx.fill();}
-   ctx.globalAlpha=1;
-   label("● "+z.name.replace("足","")+" "+lab+" "+fmt(val,0),
-    Math.max(padL+2,padL+plotW/2-58),Math.max(14,Math.min(H-6,yy-4+(zi-1)*15)),z.color);}});
  if(cur!==null){const yy=y(cur);const dec=INST.startsWith("BTC")?1:2;
   ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();

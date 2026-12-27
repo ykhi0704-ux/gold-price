@@ -117,6 +117,12 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="eaBox" style="margin-top:8px"><h3>トレンド転換ライン（1分足・直近10本）</h3><div id="eaTrend">計算中…</div></div>
 </section>
 
+
+<section class="card" id="yukiPanel" style="border:2px solid #a78bfa">
+<h2>📐 ゆうき手法（レンジブレイク＋リテスト）</h2>
+<div class="small">YouTube「ゆうきのチャート分析」の骨格を機械化した表示（数値はモコの仮説設定）。1時間足・直近48本レンジ、日足EMA50で目線。ブレイク直後は飛び乗らず、抜けた水準へ戻るリテスト＋反発確認が狙い目。損切りは水準の反対側＋バッファ3ドル、利確目安はレンジ幅投影。モコの帯と重なる水準は★表示。</div>
+<div id="yukiInfo" style="font-size:16px;line-height:1.6;margin-top:6px">計算中…</div>
+</section>
 <section class="card" id="usIndPanel" style="border:2px solid #4da3ff">
 <h2>🇺🇸 米重要指標（雇用統計・CPI・FOMC）</h2>
 <div class="small">発表日時（日本時間）・予想・結果・予想とのズレを自動取得（5分ごと更新、発表直後は結果が数分遅れて入ります）。過去傾向は直近約1年8か月53回の平均。</div>
@@ -183,7 +189,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v21 / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v22 / ゆうき手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -1063,7 +1069,36 @@ async function fetchFlow(){
  finally{flowBusy=false;try{updateFlowPanel();}catch(e){}}
 }
 
-fetchFlow();fetchTicker();fetchCandles();fetchUsIndicators();fetchAux();fetchBook();fetchSpot();fetchZones();fetchTrend1m();
+
+// yuki-panel-v1: レンジブレイク+リテスト表示（1H直近48本レンジ/日足EMA50目線）
+let yukiBusy=false;
+async function fetchYuki(){
+ if(yukiBusy)return;yukiBusy=true;
+ try{
+  const h1=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=1H&limit=100")).filter(c=>c.confirm);
+  const d1=parseCandles(await getJSON(API+"candles?instId="+INST+"&bar=1D&limit=100")).filter(c=>c.confirm);
+  const el=$("yukiInfo");if(!el||h1.length<55||d1.length<55)return;
+  const price=ticker?+ticker.last+OFFSET:h1[h1.length-1].c;
+  const ema50=lastEMA(d1.slice(0,-1),50);
+  const bias=price>ema50?"上目線（日足EMA50の上）":"下目線（日足EMA50の下）";
+  const seg=h1.slice(-49,-1);
+  const hi=Math.max(...seg.map(c=>c.h)),lo=Math.min(...seg.map(c=>c.l)),width=hi-lo;
+  const last=h1[h1.length-1];
+  const buf=Math.max(3,width*0.10);
+  const nearZone=(lvl)=>{try{const all=[...(zones.res||[]),...(zones.sup||[])];
+    return all.some(z=>z.reactions>=3&&lvl>=z.low-Math.max(3,3)&&lvl<=z.high+Math.max(3,3));}catch(e){return false;}};
+  let state;
+  if(last.c>hi)state=`🔥 上ブレイク中：水準 <b>${fmt(hi,1)}</b> へのリテスト待ち。戻って支えられたら買い狙い目／損切り目安 <b>${fmt(hi-buf,1)}</b>／投影利確 <b>${fmt(hi+width,1)}</b>`;
+  else if(last.c<lo)state=`🔥 下ブレイク中：水準 <b>${fmt(lo,1)}</b> へのリテスト待ち。戻って抑えられたら売り狙い目／損切り目安 <b>${fmt(lo+buf,1)}</b>／投影利確 <b>${fmt(lo-width,1)}</b>`;
+  else state=`レンジ内：上抜け狙い目 <b>${fmt(hi,1)}</b>（あと ${fmt(hi-price,1)}）／下抜け狙い目 <b>${fmt(lo,1)}</b>（あと ${fmt(price-lo,1)}）。抜けたら即入らずリテスト待ち`;
+  el.innerHTML=`トレンド方向: <b>${bias}</b>（日足EMA50 ${fmt(ema50,1)}）<br>`+
+   `1時間足レンジ（直近48本）: <b>${fmt(lo,1)} 〜 ${fmt(hi,1)}</b>（幅 ${fmt(width,1)}）`+
+   (nearZone(hi)?"　★上水準はモコの帯と重なり":"")+(nearZone(lo)?"　★下水準はモコの帯と重なり":"")+
+   `<br>${state}<br><span class="small">損切り目安は転換水準の反対側＋バッファ。表示は目安で、エントリー指示ではありません。</span>`;
+ }catch(e){}
+ finally{yukiBusy=false;}
+}
+fetchFlow();fetchTicker();fetchYuki();setInterval(fetchYuki,60000);fetchCandles();fetchUsIndicators();fetchAux();fetchBook();fetchSpot();fetchZones();fetchTrend1m();
 setInterval(fetchTicker,1000);
 setInterval(fetchFlow,1000);
 setInterval(fetchTrend1m,10000);

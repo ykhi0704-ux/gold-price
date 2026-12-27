@@ -172,6 +172,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div class="small"><b style="color:#e0aaff">━ 4時間足フィボ</b>　<b style="color:#7dd3fc">┅ 1時間足フィボ</b>　<b style="color:#ffd75e">━ 現在価格</b>　太線＝入口目安（70%）、破線＝E計算値／V計算値（決済目安）。4Hと1Hが同じ価格の時はラベルを上下にずらして両方表示します。</div>
 <div class="small" style="margin-top:4px">RSI未来ゾーン：<b style="color:#ff5555">● 1分足＝赤</b>　<b style="color:#ffd75e">● 5分足＝黄色</b>　<b style="color:#4ade80">● 15分足＝緑</b>　丸い点の列が境界価格（下の点以下で引けたらRSI20以下／上の点以上で引けたらRSI80以上）、ゾーンの塗りは薄く表示。形成中の足が残り時間内にその価格以下・以上で引けたら、RSI(14)が20以下・80以上になる境界価格です（到達しただけでは確定しません）。</div>
 <canvas id="fibChart"></canvas>
+<div id="fibLiveInfo" style="font-size:17px;font-weight:800;color:#ffd75e;margin-top:6px">現在価格 取得中…</div>
 <div id="fibChartInfo" class="small" style="margin-top:6px">計算中…</div>
 <div id="rsiFutureInfo" class="rsiFutureGrid"><div class="rsiFutureBox">RSI未来ゾーン計算中…</div></div>
 <div class="small" style="margin-top:6px">RSIはOKXの確定足からアプリ内で計算（Wilder方式・14期間）。未来予測ではなく、今の足の終値を仮定した逆算です。業者価格とはずれることがあります。</div>
@@ -214,7 +215,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v38 / RSIゾーンを1分=赤・5分=黄色・15分=緑の丸い点＋薄い塗りに変更 / RSI未来ゾーンをフィボ専用チャートに追加（1分/5分/15分・RSI20/80境界価格と残り時間） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v39 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / RSIゾーンを1分=赤・5分=黄色・15分=緑の丸い点＋薄い塗りに変更 / RSI未来ゾーンをフィボ専用チャートに追加（1分/5分/15分・RSI20/80境界価格と残り時間） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -491,13 +492,24 @@ function drawFibChart(){
  const padL=8,padR=76,padT=18,padB=18,plotW=W-padL-padR,plotH=H-padT-padB;
  const y=p=>padT+(hi-p)/(hi-lo)*plotH;
  // faint 4H candles (直近1週間) as background
- const cs=(autoFibCandles["4H"]||[]).filter(c=>c.confirm).slice(-42);
+ const all4=autoFibCandles["4H"]||[];
+ const cs=all4.filter(c=>c.confirm).slice(-41);
+ // 形成中の4時間足を現在価格で毎秒更新して右端に追加（止まって見えないように）
+ if(cur!==null&&cs.length){
+  const lastAll=all4[all4.length-1];
+  const form=(lastAll&&!lastAll.confirm)?{...lastAll}:null;
+  const fo=form?form.o:cs[cs.length-1].c;
+  cs.push({t:form?form.t:cs[cs.length-1].t+14400000,o:fo,
+   h:Math.max(form?form.h:fo,cur),l:Math.min(form?form.l:fo,cur),c:cur,confirm:false});}
  if(cs.length>1){const step=plotW/cs.length,bw=Math.max(2,step*0.55);
-  cs.forEach((c,i)=>{const cx=padL+step*i+step/2;const up=c.c>=c.o;
-   ctx.strokeStyle=up?"rgba(45,212,191,.45)":"rgba(255,126,182,.45)";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1;
+  cs.forEach((c,i)=>{const cx=padL+step*i+step/2;const up=c.c>=c.o;const forming=!c.confirm;
+   ctx.strokeStyle=up?(forming?"rgba(45,212,191,.95)":"rgba(45,212,191,.45)"):(forming?"rgba(255,126,182,.95)":"rgba(255,126,182,.45)");
+   ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=forming?2:1;
    ctx.beginPath();ctx.moveTo(cx,y(c.h));ctx.lineTo(cx,y(c.l));ctx.stroke();
    const yt=y(Math.max(c.o,c.c)),yb=y(Math.min(c.o,c.c));
-   ctx.fillRect(cx-bw/2,yt,bw,Math.max(1.5,yb-yt));});}
+   ctx.fillRect(cx-bw/2,yt,bw,Math.max(1.5,yb-yt));
+   if(forming){ctx.strokeStyle="#ffd75e";ctx.lineWidth=1.4;
+    ctx.strokeRect(cx-bw/2-1.5,yt-1.5,bw+3,Math.max(1.5,yb-yt)+3);}});}
  // RSI未来ゾーンの薄い塗り（1分=赤／5分=黄色／15分=緑、濃くせず薄く重ねる）
  for(const z of rsiZones){if(!z.valid)continue;
   ctx.fillStyle=z.fill;ctx.fillRect(padL,y(z.p20),plotW,padT+plotH-y(z.p20));
@@ -538,9 +550,19 @@ function drawFibChart(){
    ctx.globalAlpha=1;
    label("● "+z.name.replace("足","")+" "+lab+" "+fmt(val,0),
     Math.max(padL+2,padL+plotW/2-58),Math.max(14,Math.min(H-6,yy-4+(zi-1)*15)),z.color);}});
- if(cur!==null){const yy=y(cur);ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;
+ if(cur!==null){const yy=y(cur);const dec=INST.startsWith("BTC")?1:2;
+  ctx.strokeStyle="#ffd75e";ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+plotW,yy);ctx.stroke();
-  label("現在 "+fmt(cur,0),padL+plotW-92,Math.max(14,Math.min(H-6,yy-12)),"#ffd75e");}
+  const pulse=3.5+1.8*Math.abs(Math.sin(Date.now()/300));
+  ctx.fillStyle="#ffd75e";ctx.beginPath();ctx.arc(padL+plotW-3,yy,pulse,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(255,215,94,.55)";ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(padL+plotW-3,yy,pulse+3.5,0,Math.PI*2);ctx.stroke();
+  label("現在 "+fmt(cur,dec),padL+plotW-118,Math.max(14,Math.min(H-6,yy-12)),"#ffd75e");
+  const live=document.getElementById("fibLiveInfo");
+  if(live){const prev=window._fibPrevCur;const arrow=prev==null||cur===prev?"―":cur>prev?"▲":"▼";
+   live.style.color=prev==null||cur===prev?"#ffd75e":cur>prev?"#4ade80":"#ff7b7b";
+   live.textContent=`現在価格 ${fmt(cur,dec)} ${arrow}（${new Date().toLocaleTimeString("ja-JP")} 更新・1秒ごと／右端の黄色枠＝形成中の4時間足）`;
+   window._fibPrevCur=cur;}}
  // price axis
  ctx.fillStyle="#ccc";ctx.font="10px sans-serif";
  for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;ctx.fillText(fmt(p,0),padL+plotW+5,y(p)+3);}

@@ -189,7 +189,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v25 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v26 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -723,13 +723,16 @@ function drawChart(){
   const midVi=vi-1; if(midVi<0||midVi>=cs.length)continue;
   const x0=x(midVi)-cw/2, x1=x(midVi)+cw/2;
   const filled=f.fillIdx>=0;
+  if(filled)continue; // 埋めたら黄色を消して普通の色に戻す
   ctx.save();
-  ctx.fillStyle=filled?"rgba(255,215,0,.07)":(f.partial?"rgba(255,215,0,.22)":"rgba(255,215,0,.42)");
+  ctx.fillStyle=f.partial?"rgba(255,215,0,.30)":"rgba(255,215,0,.55)";
   ctx.fillRect(x0,yT,x1-x0,Math.max(2,yB-yT));
-  ctx.strokeStyle=filled?"rgba(255,215,0,.25)":"rgba(255,215,0,.95)";
-  ctx.lineWidth=filled?1:1.6;
-  if(!filled)ctx.setLineDash([]);
+  ctx.strokeStyle="rgba(255,215,0,.95)";ctx.lineWidth=1.6;
   ctx.strokeRect(x0,yT,x1-x0,Math.max(2,yB-yT));
+  // 50%・70%の位置に薄い横点線（足の幅内のみ、数字なし）
+  ctx.strokeStyle="rgba(0,0,0,.38)";ctx.lineWidth=1;ctx.setLineDash([2,2]);
+  for(const r of[0.5,0.7]){const yy=yB-(yB-yT)*r;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();}
+  ctx.setLineDash([]);
   ctx.restore();
   if(!filled&&vi>=0&&vi<cs.length)labelBg(ctx,"FVG"+(f.partial?"(一部埋め)":"(未埋め)"),Math.min(plotW-86,x0+cw+2),Math.max(13,Math.min(priceH-3,yT-3)),"#ffd700");
  }

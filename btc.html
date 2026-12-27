@@ -95,6 +95,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <main>
 <div id="banner"></div>
 <section class="card">
+<div class="row" style="gap:8px;margin-bottom:8px"><button type="button" onclick="location.href='./?v='+Date.now()" style="flex:1;padding:12px;font-size:18px;font-weight:800;border-radius:10px">Gold</button><button type="button" style="flex:1;padding:12px;font-size:18px;font-weight:800;background:#f7931a;color:#111;border-radius:10px">BTC</button></div>
 <div class="row"><strong style="font-size:20px">Bitcoin価格 BTC/USD</strong><span class="badge">補正なし</span>
 <button id="soundBtn">通知音 オン</button><button id="soundTest">音テスト</button><button type="button" class="reloadBtn" onclick="location.replace(location.pathname+'?v='+Date.now())">⟳ 更新</button></div>
 <div id="price">---</div>
@@ -209,7 +210,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v14 / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v15 / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";

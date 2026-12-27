@@ -43,10 +43,10 @@ input{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding
 .legend b{font-weight:700}
 #chartWrap.glowUp{box-shadow:0 0 24px 6px rgba(60,140,255,.9)}
 #chartWrap.glowDown{box-shadow:0 0 24px 6px rgba(255,60,60,.9)}
-#wallArrow{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;font-size:46px;font-weight:900;line-height:1.15;padding:6px 26px;border-radius:16px;border:3px solid #fff;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7);box-shadow:0 4px 18px rgba(0,0,0,.65);white-space:nowrap}
-#wallArrow.down{display:block;background:rgba(190,20,20,.92)}
-#wallArrow.up{display:block;background:rgba(20,90,200,.92)}
-#wallArrow small{display:block;font-size:14px;font-weight:700;text-align:center}
+#wallArrow{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;font-size:18px;font-weight:800;line-height:1.2;padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.55);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap;opacity:.92}
+#wallArrow.down{display:block;background:rgba(190,20,20,.78)}
+#wallArrow.up{display:block;background:rgba(20,90,200,.78)}
+#wallArrow small{display:inline;font-size:12px;font-weight:600;text-align:center;margin-left:6px;opacity:.92}
 canvas{width:100%;display:block}
 #chart{height:64vh;min-height:440px}
 #rsiChart{height:90px}
@@ -210,7 +210,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v15 / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v16 / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";

@@ -209,7 +209,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">btc-price-v11 / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">btc-price-v12 / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / チャート全画面ボタン・表示28本 / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 条件1・条件2エントリーポイント分けて表示 / EA条件パネル（条件1 反応4+ 利確1250・損切り225／条件2 反応3+ 利確400・損切り300） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -727,23 +727,23 @@ function drawChart(){
   const yT=y(z.high),yB=y(z.low);if(yB<0||yT>priceH)return;
   const zx=latestX+cw/2+2; // 帯は現在地から未来側だけに表示（計算は従来通り）
   ctx.save();ctx.beginPath();ctx.rect(zx,Math.max(0,yT),plotW-zx,Math.min(priceH,yB)-Math.max(0,yT));ctx.clip();
-  ctx.fillStyle=color;ctx.globalAlpha=strong?0.20:0.10;ctx.fillRect(zx,yT,plotW-zx,Math.max(3,yB-yT));
-  ctx.globalAlpha=strong?0.55:0.32;ctx.strokeStyle=color;ctx.lineWidth=1;
+  ctx.fillStyle=color;ctx.globalAlpha=strong?0.08:0.04;ctx.fillRect(zx,yT,plotW-zx,Math.max(3,yB-yT));
+  ctx.globalAlpha=strong?0.22:0.12;ctx.strokeStyle=color;ctx.lineWidth=1;
   ctx.beginPath();
   for(let sx=zx-priceH;sx<plotW;sx+=9){ctx.moveTo(sx,yB);ctx.lineTo(sx+(yB-yT),yT);}
   ctx.stroke();ctx.restore();
-  ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=strong?0.95:0.6;ctx.lineWidth=strong?2:1;
+  ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=strong?0.45:0.28;ctx.lineWidth=1;
   ctx.setLineDash([6,4]);
   ctx.beginPath();ctx.moveTo(zx,yT);ctx.lineTo(plotW,yT);ctx.moveTo(zx,yB);ctx.lineTo(plotW,yB);ctx.stroke();
   ctx.restore();};
  for(const z of zones.res)drawZoneBand(z,"#e879f9",z.reactions>=4);
  for(const z of zones.sup)drawZoneBand(z,"#2dd4bf",z.reactions>=4);
  // walls (bands under candles, labels later)
- for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.20)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
- for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.20)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
+ for(const w of walls.buy){ctx.fillStyle="rgba(60,140,255,.10)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
+ for(const w of walls.sell){ctx.fillStyle="rgba(255,60,60,.10)";ctx.fillRect(latestX+cw/2+2,y(w.high),plotW-latestX-cw/2-2,Math.max(3,y(w.low)-y(w.high)));}
  // fib sweet-zone band
  if(showBuiltin){const a=fibPrice(0.618),b=fibPrice(0.786);
- ctx.fillStyle="rgba(199,146,255,.16)";ctx.fillRect(latestX+cw/2+2,y(Math.max(a,b)),plotW-latestX-cw/2-2,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
+ ctx.fillStyle="rgba(199,146,255,.08)";ctx.fillRect(latestX+cw/2+2,y(Math.max(a,b)),plotW-latestX-cw/2-2,Math.max(3,y(Math.min(a,b))-y(Math.max(a,b))));}
 
  // volume + average line
  const maxVol=Math.max(...cs.map(c=>c.vol),1);
@@ -860,7 +860,7 @@ function drawChart(){
  for(const o of zoneWallOverlaps().slice(0,2)){
   const yT=y(o.hi),yB=y(o.lo);if(yB<0||yT>priceH)continue;
   ctx.save();
-  ctx.fillStyle="rgba(255,215,94,.38)";ctx.fillRect(latestX+cw/2+2,yT,plotW-latestX-cw/2-2,Math.max(4,yB-yT));
+  ctx.fillStyle="rgba(255,215,94,.18)";ctx.fillRect(latestX+cw/2+2,yT,plotW-latestX-cw/2-2,Math.max(4,yB-yT));
   ctx.strokeStyle="#ffd75e";ctx.lineWidth=3.5;
   ctx.beginPath();ctx.moveTo(latestX+cw/2+2,yT);ctx.lineTo(plotW,yT);ctx.moveTo(latestX+cw/2+2,yB);ctx.lineTo(plotW,yB);ctx.stroke();
   ctx.restore();

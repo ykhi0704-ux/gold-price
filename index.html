@@ -238,7 +238,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v44 / 板とMAの分析パネル追加（5分ごと更新・売り壁と15分足MA50の近さ・板バランス・成行デルタ比率・一言アドバイス） / フィボ専用チャート・トレンド転換手法専用チャート全画面ボタン追加（チャートを画面いっぱいに表示） / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v45 / 板とMAの分析パネルに複数MA比較追加（15分MA20/50・1時間MA20/50・4時間MA20、壁に一番近いMAを強調） / 板とMAの分析パネル追加（5分ごと更新・売り壁と15分足MA50の近さ・板バランス・成行デルタ比率・一言アドバイス） / フィボ専用チャート・トレンド転換手法専用チャート全画面ボタン追加（チャートを画面いっぱいに表示） / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -1658,16 +1658,25 @@ async function fetchMaWall(){
  const qtyDiv=isBtc?100:1000;      // 数量の表示換算（Gold:オンス目安 / BTC:BTC目安）
  const qtyUnit=isBtc?"BTC":"オンス";
  try{
-  const [tk,cd,bk,tv]=await Promise.all([
+  const [tk,cd,cd1h,cd4h,bk,tv]=await Promise.all([
    getJSON(API+"ticker?instId="+INST),
    getJSON(API+"candles?instId="+INST+"&bar=15m&limit=100"),
+   getJSON(API+"candles?instId="+INST+"&bar=1H&limit=100").catch(()=>null),
+   getJSON(API+"candles?instId="+INST+"&bar=4H&limit=100").catch(()=>null),
    getJSON(API+"books?instId="+INST+"&sz=400"),
    getJSON("https://www.okx.com/api/v5/rubik/stat/taker-volume-contract?instId="+INST+"&period=15m&limit=3").catch(()=>null)
   ]);
   const price=+tk.data[0].last+OFFSET;
-  const cs=parseCandles(cd).filter(c=>c.confirm);
-  const last50=cs.slice(-50);
-  const ma50=last50.reduce((s,c)=>s+c.c,0)/last50.length;
+  const maOf=(data,p)=>{if(!data)return null;const c=parseCandles(data).filter(x=>x.confirm).slice(-p);
+   return c.length>=Math.min(p,10)?c.reduce((s,x)=>s+x.c,0)/c.length:null;};
+  const maList=[
+   {label:"15分足MA20",v:maOf(cd,20)},
+   {label:"15分足MA50",v:maOf(cd,50)},
+   {label:"1時間足MA20",v:maOf(cd1h,20)},
+   {label:"1時間足MA50",v:maOf(cd1h,50)},
+   {label:"4時間足MA20",v:maOf(cd4h,20)}
+  ].filter(m=>m.v!==null);
+  const ma50=(maList.find(m=>m.label==="15分足MA50")||{}).v;
   const book=bk.data[0];
   const agg=(levels,dir)=>{
    const bands={};
@@ -1688,19 +1697,32 @@ async function fetchMaWall(){
    const done=rows.find(r=>Date.now()-r.t>=15*60*1000)||rows[0];
    if(done&&(done.buy+done.sell)>0)deltaRatio=(done.buy-done.sell)/(done.buy+done.sell)*100;
   }
-  const swDiff=sellWall?sellWall.p-ma50:null;
+  const swDiff=(sellWall&&ma50!==null&&ma50!==undefined)?sellWall.p-ma50:null;
+  // どのMAが一番壁に近いか（売り壁・買い壁それぞれ）
+  const closestMa=(wall)=>{if(!wall||!maList.length)return null;
+   return maList.map(m=>({label:m.label,v:m.v,diff:wall.p-m.v}))
+    .sort((a,b)=>Math.abs(a.diff)-Math.abs(b.diff))[0];};
+  const bestSellMa=closestMa(sellWall),bestBuyMa=closestMa(buyWall);
   const msgs=[];
-  if(sellWall&&Math.abs(swDiff)<=nearMa)msgs.push(`売り壁とMA50が近い（差 ${fmt(Math.abs(swDiff),1)}${unit}）。戻り売りが効きやすい水準かもしれません`);
+  if(bestSellMa&&Math.abs(bestSellMa.diff)<=nearMa)msgs.push(`今日一番売り壁に近いのは${bestSellMa.label}（差 ${fmt(Math.abs(bestSellMa.diff),1)}${unit}）。戻り売りが効きやすい水準かもしれません`);
+  else if(bestSellMa)msgs.push(`売り壁に一番近いのは${bestSellMa.label}（差 ${fmt(Math.abs(bestSellMa.diff),1)}${unit}）`);
+  if(bestBuyMa&&Math.abs(bestBuyMa.diff)<=nearMa)msgs.push(`買い壁に一番近いのは${bestBuyMa.label}（差 ${fmt(Math.abs(bestBuyMa.diff),1)}${unit}）`);
   if(bal>=10)msgs.push(`買い板が優勢（バランス +${fmt(bal,0)}%）。下は支えられやすい形です`);
   else if(bal<=-10)msgs.push(`売り板が優勢（バランス ${fmt(bal,0)}%）。買いは慎重に`);
   if(buyWall&&price-buyWall.p<=(isBtc?300:6))msgs.push(`買い壁 ${fmt(buyWall.p,0)} が近くにあります`);
   if(!msgs.length)msgs.push("板とMAに目立った偏りはありません。様子見が無難な形です");
   adv.textContent="🧭 "+msgs.join("。")+"。";
   const wallTxt=(w,label,color)=>w?`<span style="color:${color}"><b>${label} ${fmt(w.p,0)}</b></span>（厚さ約${fmt(w.q/qtyDiv,0)}${qtyUnit}）`:`${label} なし`;
+  const maRows=maList.map(m=>{
+   const dSell=sellWall?sellWall.p-m.v:null,dBuy=buyWall?buyWall.p-m.v:null;
+   const isBest=(bestSellMa&&m.label===bestSellMa.label)||(bestBuyMa&&m.label===bestBuyMa.label);
+   const style=isBest?' style="background:rgba(45,212,191,.18);border-radius:6px;padding:1px 6px;font-weight:800"':'';
+   return `<span${style}>${m.label} ${fmt(m.v,1)}（売り壁まで ${dSell===null?"---":fmt(Math.abs(dSell),1)}／買い壁まで ${dBuy===null?"---":fmt(Math.abs(dBuy),1)}）</span>`;
+  }).join("<br>");
   info.innerHTML=
    `現在価格 <b style="font-size:20px">${fmt(price)}</b>　15分足MA50 <b>${fmt(ma50,1)}</b>（現在価格との差 ${price-ma50>=0?"+":""}${fmt(price-ma50,1)}${unit}）<br>`+
    `${wallTxt(sellWall,"売り壁","#ff7b7b")}　${wallTxt(buyWall,"買い壁","#6db3ff")}<br>`+
-   (sellWall?`売り壁とMA50の差 <b>${swDiff>=0?"+":""}${fmt(swDiff,1)}${unit}</b>${Math.abs(swDiff)<=nearMa?"（近い）":""}<br>`:"")+
+   `<span class="small">どのMAが壁に近いか（${unit}）：</span><br><span style="font-size:14px;line-height:1.6">${maRows}</span><br>`+
    `板バランス（±${nearRange}${unit}） 買い ${fmt(bidNear/qtyDiv,0)} / 売り ${fmt(askNear/qtyDiv,0)}${qtyUnit}（<b>${bal>=0?"+":""}${fmt(bal,0)}%</b>）<br>`+
    (deltaRatio!==null?`直近15分の成行デルタ比率 <b>${deltaRatio>=0?"+":""}${fmt(deltaRatio,0)}%</b>（${deltaRatio>=0?"買い成行が多め":"売り成行が多め"}。予測の材料としては弱めです）<br>`:"")+
    `<span class="small">更新 ${new Date().toLocaleTimeString("ja-JP")}（5分ごとに自動更新）</span>`;

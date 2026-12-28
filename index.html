@@ -128,6 +128,13 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div id="flowInfo" class="small">読み込み中…（開始後60秒で60秒集計が安定します）</div>
 </section>
 
+<section class="card" id="maWallPanel" style="border:2px solid #2dd4bf">
+<h2>🧭 板とMAの分析（5分ごと更新）</h2>
+<div id="maWallAdvice" style="font-size:18px;font-weight:800;line-height:1.5;margin:6px 0">分析中…</div>
+<div id="maWallInfo" style="font-size:16px;line-height:1.7">読み込み中…</div>
+<div class="small" style="margin-top:6px">OKX公開データから自動計算。2026-12-28の1日分の記録からの目安です（売り壁は15分足MA50の近くを下がり、成行デルタより板バランスの方が後の方向と少し合っていました）。将来を保証するものではありません。</div>
+</section>
+
 <section class="card" id="eaPanel">
 <h2>EA条件（最良）エントリー候補とトレンド転換</h2>
 <div class="small">15分足・反応3回以上の帯タッチでエントリー／損切り5ドル／含み益10ドルで建値移動／1分足直近10本ブレイクでトレンド転換決済／損切り後4時間待って再入／金曜は新規なし。全価格マイナス5ドル補正。</div>
@@ -231,7 +238,7 @@ h2{font-size:18px;margin:4px 0 8px}.badge{background:#f5c542;color:#111;border-r
 <div style="flex:1;min-width:150px"><strong>買い板</strong><table id="bids"></table></div>
 </div>
 </section>
-<div class="small" style="text-align:center;padding:8px">gold-price-v43 / フィボ専用チャート・トレンド転換手法専用チャート全画面ボタン追加（チャートを画面いっぱいに表示） / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
+<div class="small" style="text-align:center;padding:8px">gold-price-v44 / 板とMAの分析パネル追加（5分ごと更新・売り壁と15分足MA50の近さ・板バランス・成行デルタ比率・一言アドバイス） / フィボ専用チャート・トレンド転換手法専用チャート全画面ボタン追加（チャートを画面いっぱいに表示） / トレンド転換手法専用チャート追加（レンジブレイク＋リテスト・ダブルボトム／トップ・水平ゾーン・トレンドライン・フラッグ・逆算ゾーン検出表示） / フィボ専用チャートに時間足ボタン追加（15分足・1時間足・4時間足・全部／押すとその時間足の直近高値・安値でフィボ＋E/V計算値） / RSIゾーン表示（点・塗り・凡例・数値ボックス）を削除 / フィボ専用チャートをリアルタイム化（現在価格1秒更新・形成中4時間足を右端に表示・更新時刻表示） / フィボ専用チャート追加（4H/1H・E/V・入口） / フィボ自動を上部へ移動・チャート範囲外は端に▲▼表示 / フィボ自動（直近1週間・4H/1H・E/V計算値・入口/決済目安） / 方向表示を上部バーへ移動・小さく控えめに / 壁タッチ方向表示を小さく控えめに / 全画面で価格スケール自動調整・帯は未来側の右半分だけ / 帯の色を薄く / 帯は現在地から未来側のみ表示・ラベル削減でスッキリ / FVG黄色帯表示（未埋め濃・埋め済み薄） / トレンド転換手法パネル（レンジブレイク+リテスト・損切り目安） / 成行の強さ棒グラフ（直近1秒集計・10秒・60秒参考） / 米重要指標パネル（雇用・CPI・FOMC）・雇用統計89%案内 / EA条件パネル（エントリー候補・トレンド転換ライン） / 支持帯・抵抗帯＋板の壁との重なり強調 / 壁タッチ矢印（売り壁▼下・買い壁▲上） / 余白の上でも現在価格を最前面表示 / CRT 5分・15分</div>
 </main>
 <script>
 "use strict";
@@ -1636,6 +1643,72 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeFetc
 window.addEventListener("pageshow",resumeFetch);
 window.addEventListener("online",resumeFetch);
 window.addEventListener("focus",()=>{if(Date.now()-lastTickerOk>3000)fetchTicker();});
+
+// ma-wall-panel-v1: 板とMAの分析（5分ごと自動更新、OKX公開APIのみ）
+let maWallBusy=false;
+async function fetchMaWall(){
+ if(maWallBusy)return;maWallBusy=true;
+ const adv=$("maWallAdvice"),info=$("maWallInfo");if(!adv||!info){maWallBusy=false;return;}
+ const isBtc=INST.startsWith("BTC");
+ const unit=isBtc?"ドル":"ドル";
+ const nearRange=isBtc?500:10;      // 板バランスを見る範囲
+ const bandW=isBtc?50:1;           // 壁をまとめる幅
+ const wallRange=isBtc?2500:25;    // 壁を探す範囲
+ const nearMa=isBtc?150:3;         // 売り壁とMA50が「近い」とみなす差
+ const qtyDiv=isBtc?100:1000;      // 数量の表示換算（Gold:オンス目安 / BTC:BTC目安）
+ const qtyUnit=isBtc?"BTC":"オンス";
+ try{
+  const [tk,cd,bk,tv]=await Promise.all([
+   getJSON(API+"ticker?instId="+INST),
+   getJSON(API+"candles?instId="+INST+"&bar=15m&limit=100"),
+   getJSON(API+"books?instId="+INST+"&sz=400"),
+   getJSON("https://www.okx.com/api/v5/rubik/stat/taker-volume-contract?instId="+INST+"&period=15m&limit=3").catch(()=>null)
+  ]);
+  const price=+tk.data[0].last+OFFSET;
+  const cs=parseCandles(cd).filter(c=>c.confirm);
+  const last50=cs.slice(-50);
+  const ma50=last50.reduce((s,c)=>s+c.c,0)/last50.length;
+  const book=bk.data[0];
+  const agg=(levels,dir)=>{
+   const bands={};
+   for(const [p,q] of levels){const pr=+p+OFFSET;
+    if(dir>0&&(pr<=price||pr>price+wallRange))continue;
+    if(dir<0&&(pr>=price||pr<price-wallRange))continue;
+    const b=Math.floor(pr/bandW)*bandW;bands[b]=(bands[b]||0)+(+q);}
+   const arr=Object.entries(bands).map(([p,q])=>({p:+p,q})).sort((a,b)=>b.q-a.q);
+   return arr[0]||null;};
+  const sellWall=agg(book.asks,1),buyWall=agg(book.bids,-1);
+  const nearSum=(levels)=>levels.filter(x=>Math.abs(+x[0]+OFFSET-price)<=nearRange).reduce((s,x)=>s+(+x[1]),0);
+  const bidNear=nearSum(book.bids),askNear=nearSum(book.asks);
+  const bal=(bidNear+askNear)>0?(bidNear-askNear)/(bidNear+askNear)*100:0;
+  let deltaRatio=null;
+  if(tv&&tv.data&&tv.data.length){
+   // [ts, sellVol, buyVol] 直近の確定15分バケットを使う
+   const rows=tv.data.map(r=>({t:+r[0],sell:+r[1],buy:+r[2]})).sort((a,b)=>b.t-a.t);
+   const done=rows.find(r=>Date.now()-r.t>=15*60*1000)||rows[0];
+   if(done&&(done.buy+done.sell)>0)deltaRatio=(done.buy-done.sell)/(done.buy+done.sell)*100;
+  }
+  const swDiff=sellWall?sellWall.p-ma50:null;
+  const msgs=[];
+  if(sellWall&&Math.abs(swDiff)<=nearMa)msgs.push(`売り壁とMA50が近い（差 ${fmt(Math.abs(swDiff),1)}${unit}）。戻り売りが効きやすい水準かもしれません`);
+  if(bal>=10)msgs.push(`買い板が優勢（バランス +${fmt(bal,0)}%）。下は支えられやすい形です`);
+  else if(bal<=-10)msgs.push(`売り板が優勢（バランス ${fmt(bal,0)}%）。買いは慎重に`);
+  if(buyWall&&price-buyWall.p<=(isBtc?300:6))msgs.push(`買い壁 ${fmt(buyWall.p,0)} が近くにあります`);
+  if(!msgs.length)msgs.push("板とMAに目立った偏りはありません。様子見が無難な形です");
+  adv.textContent="🧭 "+msgs.join("。")+"。";
+  const wallTxt=(w,label,color)=>w?`<span style="color:${color}"><b>${label} ${fmt(w.p,0)}</b></span>（厚さ約${fmt(w.q/qtyDiv,0)}${qtyUnit}）`:`${label} なし`;
+  info.innerHTML=
+   `現在価格 <b style="font-size:20px">${fmt(price)}</b>　15分足MA50 <b>${fmt(ma50,1)}</b>（現在価格との差 ${price-ma50>=0?"+":""}${fmt(price-ma50,1)}${unit}）<br>`+
+   `${wallTxt(sellWall,"売り壁","#ff7b7b")}　${wallTxt(buyWall,"買い壁","#6db3ff")}<br>`+
+   (sellWall?`売り壁とMA50の差 <b>${swDiff>=0?"+":""}${fmt(swDiff,1)}${unit}</b>${Math.abs(swDiff)<=nearMa?"（近い）":""}<br>`:"")+
+   `板バランス（±${nearRange}${unit}） 買い ${fmt(bidNear/qtyDiv,0)} / 売り ${fmt(askNear/qtyDiv,0)}${qtyUnit}（<b>${bal>=0?"+":""}${fmt(bal,0)}%</b>）<br>`+
+   (deltaRatio!==null?`直近15分の成行デルタ比率 <b>${deltaRatio>=0?"+":""}${fmt(deltaRatio,0)}%</b>（${deltaRatio>=0?"買い成行が多め":"売り成行が多め"}。予測の材料としては弱めです）<br>`:"")+
+   `<span class="small">更新 ${new Date().toLocaleTimeString("ja-JP")}（5分ごとに自動更新）</span>`;
+ }catch(e){
+  adv.textContent="🧭 板とMAの分析：データ再取得中…（5分ごとに自動で再試行します）";
+ }finally{maWallBusy=false;}
+}
+fetchMaWall();setInterval(fetchMaWall,300000);
 </script>
 </body>
 </html>

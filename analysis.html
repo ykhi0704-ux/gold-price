@@ -65,7 +65,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v7 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v8 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -80,7 +80,7 @@ function setEditing(i){
  const row=$("editRow");
  if(editing===null){row.classList.remove("show");return;}
  const d=drawings[editing];if(!d){editing=null;row.classList.remove("show");return;}
- $("editLabel").textContent="調整中："+(TOOL_NAMES[d.type]||d.type)+"（丸をドラッグで微調整）";
+ $("editLabel").textContent="調整中："+(TOOL_NAMES[d.type]||d.type)+"（丸をドラッグで微調整・ゆっくり動きます）";
  row.classList.add("show");}
 function finishEditing(msg){
  if(editing===null)return;
@@ -298,32 +298,42 @@ function findHandle(px,py,onlyIndex){
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
  return best;}
+const ADJUST_SENSITIVITY=1/3; // 調整中のつまみはドラッグ量の1/3だけ動く（微調整用）
 function applyAdjust(cur){
- const d=drawings[adjust.i];if(!d||!cur)return;
+ const d=drawings[adjust.i];if(!d||!cur||!adjust.orig||!adjust.startPt)return;
+ const o=adjust.orig;
+ const dt=(cur.t-adjust.startPt.t)*ADJUST_SENSITIVITY;
+ const dp=(cur.p-adjust.startPt.p)*ADJUST_SENSITIVITY;
  const gap=scale?(scale.hi-scale.lo)*0.005:0.01;
- if(d.type==="hline"){d.p1=cur.p;d.p2=cur.p;}
+ if(d.type==="hline"){d.p1=o.p1+dp;d.p2=o.p2+dp;}
  else if(d.type==="trend"||d.type==="fib"){
-  if(adjust.part==="p1"){d.t1=cur.t;d.p1=cur.p;}
-  else{d.t2=cur.t;d.p2=cur.p;}}
+  if(adjust.part==="p1"){d.t1=Math.round(o.t1+dt);d.p1=o.p1+dp;}
+  else{d.t2=Math.round(o.t2+dt);d.p2=o.p2+dp;}}
  else if(d.type==="range"){
   if(adjust.part.endsWith("1")){
-   d.t1=Math.min(d.t2,cur.t);
-   if(adjust.part==="top1")d.top1=Math.max(d.bottom1+gap,cur.p);
-   else d.bottom1=Math.min(d.top1-gap,cur.p);}
+   d.t1=Math.min(o.t2,Math.round(o.t1+dt));
+   if(adjust.part==="top1")d.top1=Math.max(o.bottom1+gap,o.top1+dp);
+   else d.bottom1=Math.min(o.top1-gap,o.bottom1+dp);}
   else{
-   d.t2=Math.max(d.t1,cur.t);
-   if(adjust.part==="top2")d.top2=Math.max(d.bottom2+gap,cur.p);
-   else d.bottom2=Math.min(d.top2-gap,cur.p);}}
+   d.t2=Math.max(o.t1,Math.round(o.t2+dt));
+   if(adjust.part==="top2")d.top2=Math.max(o.bottom2+gap,o.top2+dp);
+   else d.bottom2=Math.min(o.top2-gap,o.bottom2+dp);}}
  else if(d.type==="triangle"){
   const line=adjust.part.startsWith("top")?d.top:d.bottom;
-  const other=adjust.part.startsWith("top")?d.bottom:d.top;
+  const oLine=adjust.part.startsWith("top")?o.top:o.bottom;
+  const oOther=adjust.part.startsWith("top")?o.bottom:o.top;
   const isTop=adjust.part.startsWith("top");
   if(adjust.part.endsWith("1")){
-   line.t1=Math.min(line.t2,cur.t);
-   line.p1=isTop?Math.max(other.p1+gap,cur.p):Math.min(other.p1-gap,cur.p);}
+   line.t1=Math.min(oLine.t2,Math.round(oLine.t1+dt));
+   line.p1=isTop?Math.max(oOther.p1+gap,oLine.p1+dp):Math.min(oOther.p1-gap,oLine.p1+dp);}
   else{
-   line.t2=Math.max(line.t1,cur.t);
-   line.p2=isTop?Math.max(other.p2+gap,cur.p):Math.min(other.p2-gap,cur.p);}}}
+   line.t2=Math.max(oLine.t1,Math.round(oLine.t2+dt));
+   line.p2=isTop?Math.max(oOther.p2+gap,oLine.p2+dp):Math.min(oOther.p2-gap,oLine.p2+dp);}}}
+function beginAdjust(found,startPt){
+ if(!found)return null;
+ found.startPt=startPt;
+ found.orig=JSON.parse(JSON.stringify(drawings[found.i]));
+ return found;}
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 cv.addEventListener("pointerdown",e=>{
  if(e.pointerType==="mouse"&&e.button!==0)return;
@@ -331,13 +341,15 @@ cv.addEventListener("pointerdown",e=>{
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
  if(editing!==null){
   // 調整中: この線の丸だけ掴める。チャートを触っても新しい線は増えない
-  adjust=findHandle(downXY.x,downXY.y,editing);
-  dragStart=adjust?xyToPt(downXY.x,downXY.y):null;
+  dragStart=xyToPt(downXY.x,downXY.y);
+  adjust=beginAdjust(findHandle(downXY.x,downXY.y,editing),dragStart);
+  if(!adjust)dragStart=null;
   if(!adjust)$("hint").textContent="調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";
   return;}
- adjust=findHandle(downXY.x,downXY.y);
+ dragStart=xyToPt(downXY.x,downXY.y);
+ adjust=beginAdjust(findHandle(downXY.x,downXY.y),dragStart);
  if(adjust)setEditing(adjust.i); // 既存の線の丸を掴んだらその線の調整に入る
- dragStart=xyToPt(downXY.x,downXY.y);});
+ });
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
  const cur=xyToPt(px,py);

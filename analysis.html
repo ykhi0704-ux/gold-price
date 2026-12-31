@@ -55,14 +55,15 @@ a{color:#9cf}
 <button id="sendBtn" type="button">📤 モコに送る</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v4 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（Gold −6.8ドル補正・BTC +20ドル補正、2026-12-31実測）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v5 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null;
+const offsets={GOLD:SYMS.GOLD.offset,BTC:SYMS.BTC.offset};let offsetNote="固定補正";
 let scale=null;
 function validDrawing(d){
  if(!d)return false;
@@ -88,11 +89,12 @@ function loadDrawings(){try{drawings=JSON.parse(localStorage.getItem("analysisDr
  drawings=drawings.filter(validDrawing);
  // one-time basis migration: old offsets Gold -5 / BTC 0 -> new measured offsets
  const basisKey="analysisOffsetBasis_"+symbol;
- if(!localStorage.getItem(basisKey)){
-  const delta=SYMS[symbol].offset-(symbol==="GOLD"?-5:0);
-  if(delta)drawings.forEach(d=>shiftDrawing(d,delta));
-  localStorage.setItem(basisKey,String(SYMS[symbol].offset));
-  saveDrawings();}
+ const basis=parseFloat(localStorage.getItem(basisKey));
+ const from=Number.isFinite(basis)?basis:(symbol==="GOLD"?-5:0);
+ const delta=offsets[symbol]-from;
+ if(delta)drawings.forEach(d=>shiftDrawing(d,delta));
+ localStorage.setItem(basisKey,String(offsets[symbol]));
+ if(delta)saveDrawings();
 }catch(e){drawings=[];}}
 function saveDrawings(){try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
 function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
@@ -100,11 +102,36 @@ function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
 async function fetchCandles(){
  try{
   const r=await fetch(API+"candles?instId="+SYMS[symbol].inst+"&bar="+tf+"&limit=300");
-  const d=await r.json();const off=SYMS[symbol].offset;
-  candles=(d.data||[]).map(a=>({t:+a[0],o:+a[1]+off,h:+a[2]+off,l:+a[3]+off,c:+a[4]+off}))
+  const d=await r.json();
+  rawCandles=(d.data||[]).map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4]}))
    .sort((a,b)=>a.t-b.t);
-  draw();
+  applyOffset();draw();
  }catch(e){$("meta").textContent="取得に失敗しました（通信確認）";}
+}
+function applyOffset(){const off=offsets[symbol];
+ candles=rawCandles.map(c=>({t:c.t,o:c.o+off,h:c.h+off,l:c.l+off,c:c.c+off}));}
+async function fetchOffsets(){
+ try{
+  const r=await fetch("offsets.json?t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("no offsets");
+  const d=await r.json();
+  const ageMin=(Date.now()-Date.parse(d.updated_at))/60000;
+  let used=false;
+  [["GOLD","gold",-15,5],["BTC","btc",-300,300]].forEach(([sym,key,lo,hi])=>{
+   const v=d[key+"_offset"],mt5AgeMin=(Date.now()-(d[key+"_mt5_latest_ms"]||0))/60000;
+   if(!Number.isFinite(v)||v<lo||v>hi||ageMin>30||mt5AgeMin>45)return;
+   const delta=v-offsets[sym];
+   if(delta){
+    if(sym===symbol){drawings.forEach(x=>shiftDrawing(x,delta));saveDrawings();}
+    else{try{const arr=JSON.parse(localStorage.getItem("analysisDrawings_"+sym)||"[]")
+      .filter(validDrawing);arr.forEach(x=>shiftDrawing(x,delta));
+      localStorage.setItem("analysisDrawings_"+sym,JSON.stringify(arr));}catch(e){}}
+    offsets[sym]=v;
+    try{localStorage.setItem("analysisOffsetBasis_"+sym,String(v));}catch(e){}}
+   used=true;});
+  offsetNote=used?"自動補正":"固定補正（自動補正が古い）";
+  applyOffset();draw();
+ }catch(e){offsetNote="固定補正";}
 }
 function fmt(p){return p.toLocaleString("ja-JP",{minimumFractionDigits:SYMS[symbol].dec,maximumFractionDigits:SYMS[symbol].dec});}
 function draw(){
@@ -150,7 +177,7 @@ function draw(){
   ctx.fillText(fmt(hover.p),plotW+4,hover.y);ctx.restore();}
  const last=candles[candles.length-1];
  $("price").textContent=fmt(last.c);
- $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(SYMS[symbol].offset>0?"+":"")+SYMS[symbol].offset+") / "
+ $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(offsets[symbol]>0?"+":"")+offsets[symbol]+"・"+offsetNote+") / "
   +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
 }
 function ptXY(t,p){if(!scale)return null;const v=scale.view;
@@ -380,7 +407,8 @@ $("fsBtn").onclick=async()=>{
  fsLabel();};
 document.addEventListener("fullscreenchange",fsLabel);
 window.addEventListener("resize",draw);
-loadDrawings();fetchCandles();setInterval(fetchCandles,15000);
+loadDrawings();fetchOffsets();fetchCandles();
+setInterval(fetchCandles,15000);setInterval(fetchOffsets,60000);
 </script>
 </body>
 </html>

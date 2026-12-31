@@ -1,0 +1,10 @@
+{
+ "updated_at": "2026-12-31T00:43:39.962472+00:00",
+ "source": "mt5-telemetry-vs-okx",
+ "gold_offset": -6.57,
+ "gold_samples": 6,
+ "gold_mt5_latest_ms": 1798676505690,
+ "btc_offset": 24.66,
+ "btc_samples": 5,
+ "btc_mt5_latest_ms": 1798677726385
+}

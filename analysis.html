@@ -16,6 +16,11 @@ button{flex:1;min-width:52px;padding:12px 4px;font-size:16px;font-weight:700;bor
 button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
 button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
 #sendBtn{background:#145c2b;color:#fff;border-color:#4ade80;flex:1.4}
+#editRow{display:none;align-items:center;background:#2a2118;border:1px solid #ffd75e;border-radius:10px;padding:6px}
+#editRow.show{display:flex}
+#editLabel{flex:1.6;font-size:15px;font-weight:700;color:#ffd75e;padding:0 4px}
+#doneBtn{background:#ffd75e;color:#111;border-color:#ffd75e}
+#cancelBtn{background:#3a2222;color:#fca5a5;border-color:#7f1d1d}
 #price{font-size:30px;font-weight:800;color:#ffd75e;line-height:1.1}
 .small{font-size:13px;color:#aaa}
 #hint{min-height:20px;font-size:14px;color:#cde}
@@ -54,15 +59,33 @@ a{color:#9cf}
 <button id="clearBtn" type="button">全消去</button>
 <button id="sendBtn" type="button">📤 モコに送る</button>
 </div>
+<div class="row" id="editRow">
+<span id="editLabel">調整中</span>
+<button id="cancelBtn" type="button">キャンセル（消す）</button>
+<button id="doneBtn" type="button">✓ 完了</button>
+</div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v5 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v6 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, editing=null;
+const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
+function setEditing(i){
+ editing=(i===null||i===undefined)?null:i;
+ const row=$("editRow");
+ if(editing===null){row.classList.remove("show");return;}
+ const d=drawings[editing];if(!d){editing=null;row.classList.remove("show");return;}
+ $("editLabel").textContent="調整中："+(TOOL_NAMES[d.type]||d.type)+"（丸をドラッグで微調整）";
+ row.classList.add("show");}
+function finishEditing(msg){
+ if(editing===null)return;
+ setEditing(null);
+ if(msg)$("hint").textContent=msg;
+ draw();}
 const offsets={GOLD:SYMS.GOLD.offset,BTC:SYMS.BTC.offset};let offsetNote="固定補正";
 let scale=null;
 function validDrawing(d){
@@ -167,8 +190,8 @@ function draw(){
   view.forEach((c,i)=>{const xx=x(i),yy=y(e[start+i]);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
   ctx.stroke();ctx.lineWidth=1;});
  // drawings
- drawings.forEach(d=>drawOne(ctx,d,false));
- if(preview)drawOne(ctx,preview,true);
+ drawings.forEach((d,i)=>drawOne(ctx,d,false,i===editing));
+ if(preview)drawOne(ctx,preview,true,true);
  if(hover&&scale){ctx.save();ctx.strokeStyle="rgba(255,255,255,.35)";
   ctx.setLineDash([4,4]);ctx.beginPath();
   ctx.moveTo(hover.x,0);ctx.lineTo(hover.x,plotH);
@@ -186,7 +209,7 @@ function ptXY(t,p){if(!scale)return null;const v=scale.view;
  return {x:scale.step/2+frac*(scale.plotW-scale.step),y:scale.y(p)};}
 function handleDot(ctx,pt,col){ctx.beginPath();ctx.arc(pt.x,pt.y,10,0,Math.PI*2);
  ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#fff";ctx.stroke();ctx.lineWidth=1.8;}
-function drawOne(ctx,d,prev){
+function drawOne(ctx,d,prev,showHandles){
  ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=1.8;
  const seg=(a,b,col,dash)=>{ctx.strokeStyle=col;ctx.setLineDash(dash||[]);
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);};
@@ -203,7 +226,7 @@ function drawOne(ctx,d,prev){
   ctx.fillStyle="#cde";ctx.font="11px sans-serif";
   ctx.fillText("上限 "+fmt(d.top2),Math.max(2,TR.x-86),TR.y-13);
   ctx.fillText("下限 "+fmt(d.bottom2),Math.max(2,BR.x-86),BR.y+13);
-  if(tool==="range"||prev){handleDot(ctx,TR,"#4dd0e1");handleDot(ctx,BR,"#4dd0e1");}
+  if(showHandles){[TL,TR,BL,BR].forEach(pt=>handleDot(ctx,pt,"#4dd0e1"));}
   ctx.restore();return;}
  if(d.type==="triangle"){
   const T1=ptXY(d.top.t1,d.top.p1),T2=ptXY(d.top.t2,d.top.p2);
@@ -215,7 +238,7 @@ function drawOne(ctx,d,prev){
   seg(T1,T2,"#c4b5fd");seg(B1,B2,"#c4b5fd");
   seg(ptXY(d.top.t1,(d.top.p1+d.bottom.p1)/2),ptXY(d.top.t2,(d.top.p2+d.bottom.p2)/2),
    "rgba(255,215,94,.8)",[6,5]);
-  if(tool==="triangle"||prev){[T1,T2,B1,B2].forEach(pt=>handleDot(ctx,pt,"#7c3aed"));}
+  if(showHandles){[T1,T2,B1,B2].forEach(pt=>handleDot(ctx,pt,"#7c3aed"));}
   ctx.restore();return;}
  const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B){ctx.restore();return;}
  if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},"#ffd75e");}
@@ -230,6 +253,10 @@ function drawOne(ctx,d,prev){
    ctx.fillStyle="#ffd75e";ctx.font="11px sans-serif";
    ctx.fillText((r*100).toFixed(1)+"% "+fmt(p),4,yy-7);});
   seg(A,B,"rgba(255,215,94,.6)");}
+ if(showHandles){
+  if(d.type==="hline")handleDot(ctx,{x:scale.plotW/2,y:A.y},"#ffd75e");
+  else{const col=d.type==="fib"?"#ffd75e":"#4dd0e1";
+   handleDot(ctx,A,col);handleDot(ctx,B,col);}}
  ctx.restore();
 }
 function xyToPt(px,py){if(!scale)return null;const v=scale.view;
@@ -248,15 +275,21 @@ function makeShape(a,b){
    bottom:{t1:t1,p1:bottom,t2:t2,p2:c-half}};}
  return {type:tool,t1:a.t,p1:a.p,t2:b.t,p2:b.p};}
 function handlesOf(d){
- if(d.type==="range")return [{part:"top2",pt:ptXY(d.t2,d.top2)},{part:"bottom2",pt:ptXY(d.t2,d.bottom2)}];
+ if(d.type==="range")return [
+  {part:"top1",pt:ptXY(d.t1,d.top1)},{part:"bottom1",pt:ptXY(d.t1,d.bottom1)},
+  {part:"top2",pt:ptXY(d.t2,d.top2)},{part:"bottom2",pt:ptXY(d.t2,d.bottom2)}];
  if(d.type==="triangle")return [
   {part:"top1",pt:ptXY(d.top.t1,d.top.p1)},{part:"top2",pt:ptXY(d.top.t2,d.top.p2)},
   {part:"bottom1",pt:ptXY(d.bottom.t1,d.bottom.p1)},{part:"bottom2",pt:ptXY(d.bottom.t2,d.bottom.p2)}];
- return [];}
-function findHandle(px,py){
- if(tool!=="range"&&tool!=="triangle")return null;
- let best=null,bestD=34;
- drawings.forEach((d,i)=>{if(d.type!==tool)return;
+ if(d.type==="hline"){const A=ptXY(d.t1,d.p1);
+  return [{part:"mid",pt:A?{x:scale.plotW/2,y:A.y}:null}];}
+ return [{part:"p1",pt:ptXY(d.t1,d.p1)},{part:"p2",pt:ptXY(d.t2,d.p2)}];}
+function findHandle(px,py,onlyIndex){
+ if(tool==="erase"&&onlyIndex===undefined)return null;
+ let best=null,bestD=38;
+ drawings.forEach((d,i)=>{
+  if(onlyIndex!==undefined&&onlyIndex!==null){if(i!==onlyIndex)return;}
+  else if(d.type!==tool)return;
   handlesOf(d).forEach(h=>{if(!h.pt)return;
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
@@ -264,10 +297,19 @@ function findHandle(px,py){
 function applyAdjust(cur){
  const d=drawings[adjust.i];if(!d||!cur)return;
  const gap=scale?(scale.hi-scale.lo)*0.005:0.01;
- if(d.type==="range"){
-  d.t2=Math.max(d.t1,cur.t);
-  if(adjust.part==="top2")d.top2=Math.max(d.bottom2+gap,cur.p);
-  else d.bottom2=Math.min(d.top2-gap,cur.p);}
+ if(d.type==="hline"){d.p1=cur.p;d.p2=cur.p;}
+ else if(d.type==="trend"||d.type==="fib"){
+  if(adjust.part==="p1"){d.t1=cur.t;d.p1=cur.p;}
+  else{d.t2=cur.t;d.p2=cur.p;}}
+ else if(d.type==="range"){
+  if(adjust.part.endsWith("1")){
+   d.t1=Math.min(d.t2,cur.t);
+   if(adjust.part==="top1")d.top1=Math.max(d.bottom1+gap,cur.p);
+   else d.bottom1=Math.min(d.top1-gap,cur.p);}
+  else{
+   d.t2=Math.max(d.t1,cur.t);
+   if(adjust.part==="top2")d.top2=Math.max(d.bottom2+gap,cur.p);
+   else d.bottom2=Math.min(d.top2-gap,cur.p);}}
  else if(d.type==="triangle"){
   const line=adjust.part.startsWith("top")?d.top:d.bottom;
   const other=adjust.part.startsWith("top")?d.bottom:d.top;
@@ -283,7 +325,14 @@ cv.addEventListener("pointerdown",e=>{
  if(e.pointerType==="mouse"&&e.button!==0)return;
  cv.setPointerCapture(e.pointerId);hover=null;
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
+ if(editing!==null){
+  // 調整中: この線の丸だけ掴める。チャートを触っても新しい線は増えない
+  adjust=findHandle(downXY.x,downXY.y,editing);
+  dragStart=adjust?xyToPt(downXY.x,downXY.y):null;
+  if(!adjust)$("hint").textContent="調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";
+  return;}
  adjust=findHandle(downXY.x,downXY.y);
+ if(adjust)setEditing(adjust.i); // 既存の線の丸を掴んだらその線の調整に入る
  dragStart=xyToPt(downXY.x,downXY.y);});
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
@@ -291,33 +340,36 @@ cv.addEventListener("pointermove",e=>{
  if(!dragStart){ // hover (mouse / pen): crosshair + cursor over handles
   if(e.pointerType==="mouse"||e.pointerType==="pen"){
    hover=cur?{x:px,y:py,p:cur.p}:null;
-   cv.style.cursor=findHandle(px,py)?"grab":tool==="erase"?"pointer":"crosshair";
+   const h=editing!==null?findHandle(px,py,editing):findHandle(px,py);
+   cv.style.cursor=h?"grab":tool==="erase"?"pointer":"crosshair";
    draw();}
   return;}
- if(tool==="hline"||tool==="erase")return;
  if(!cur)return;
- cv.style.cursor=adjust?"grabbing":"crosshair";
- if(adjust){applyAdjust(cur);draw();return;}
+ if(adjust){cv.style.cursor="grabbing";applyAdjust(cur);draw();return;}
+ if(tool==="hline"||tool==="erase")return;
  preview=makeShape(dragStart,cur);draw();});
-cv.addEventListener("pointerup",e=>{
+function endPointer(e){
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cur=xyToPt(px,py);
  if(adjust){saveDrawings();
-  $("hint").textContent=(tool==="range"?"レンジの右側を調整しました":"三角持ち合いを調整しました")
-   +"。モコに送るで共有できます";}
- else if(cur&&dragStart){
+  const d=drawings[adjust.i];
+  $("hint").textContent=(TOOL_NAMES[d?d.type:tool]||"線")
+   +"を調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";}
+ else if(editing===null&&cur&&dragStart){
   if(tool==="erase"){eraseNear(px,py);}
   else if(tool==="hline"){drawings.push({type:"hline",t1:cur.t,p1:cur.p,t2:cur.t,p2:cur.p});saveDrawings();
-   $("hint").textContent="水平線を引きました（"+drawings.length+"本）";}
+   setEditing(drawings.length-1);
+   $("hint").textContent="水平線を引きました。丸を上下ドラッグで微調整、終わったら「✓ 完了」";}
   else if(Math.hypot(px-downXY.x,py-downXY.y)>8){
    const shape=makeShape(dragStart,cur);
    if(validDrawing(shape)){drawings.push(shape);saveDrawings();
-    $("hint").textContent=tool==="range"
-     ?"レンジを引きました。右側の丸をドラッグで上下調整できます"
-     :tool==="triangle"?"三角持ち合いを引きました。丸をドラッグで上下辺を調整できます"
-     :"線を引きました（"+drawings.length+"本）。モコに送るで共有できます";}
+    setEditing(drawings.length-1);
+    $("hint").textContent=(TOOL_NAMES[tool]||"線")
+     +"を引きました。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";}
    else $("hint").textContent="もう少し大きくドラッグしてください";}
  }
- preview=null;dragStart=null;adjust=null;cv.style.cursor="crosshair";draw();});
+ preview=null;dragStart=null;adjust=null;cv.style.cursor="crosshair";draw();}
+cv.addEventListener("pointerup",endPointer);
+cv.addEventListener("pointercancel",endPointer);
 cv.addEventListener("pointerleave",()=>{if(hover){hover=null;draw();}});
 function eraseNear(px,py){
  let best=-1,bestD=28;
@@ -347,7 +399,16 @@ function eraseNear(px,py){
   $("hint").textContent="1本消しました（残り"+drawings.length+"本）";}
  else $("hint").textContent="消したい線の近くをタップしてください";
 }
-function setSymbol(s){symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
+$("doneBtn").onclick=()=>{
+ const d=editing!==null?drawings[editing]:null;
+ finishEditing(d?(TOOL_NAMES[d.type]||"線")+"の調整が完了しました（"+drawings.length+"本）。次の線を引けます／モコに送るで共有できます":null);};
+$("cancelBtn").onclick=()=>{
+ if(editing===null)return;
+ const d=drawings[editing];
+ drawings.splice(editing,1);saveDrawings();setEditing(null);
+ $("hint").textContent=(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）";
+ draw();};
+function setSymbol(s){setEditing(null);symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
  $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles();}
 $("symGold").onclick=()=>setSymbol("GOLD");
 $("symBtc").onclick=()=>setSymbol("BTC");
@@ -355,6 +416,7 @@ $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf
  tf=b.dataset.tf;document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
  fetchCandles();});
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
+ setEditing(null); // ツールを替えたら調整は完了扱い
  tool=b.dataset.tool;
  document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x===b));
  $("hint").textContent=tool==="hline"?"チャートをタップで水平線":
@@ -363,10 +425,11 @@ document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
   tool==="triangle"?"ドラッグで三角持ち合いを引く。丸で上下辺を調整":
   "チャートをドラッグで線を引く（2点指定）";
  draw();});
-$("clearBtn").onclick=()=>{drawings=[];saveDrawings();draw();
+$("clearBtn").onclick=()=>{setEditing(null);drawings=[];saveDrawings();draw();
  $("hint").textContent="全部消しました";};
 // drawings-share-v1: 引いた線だけをモコへ送る（残高・EA設定は送らない）
 $("sendBtn").onclick=async()=>{
+ setEditing(null);
  if(!drawings.length){$("hint").textContent="送る線がありません。先に線を引いてください";return;}
  const payload={v:2,symbol:symbol,timeframe:tf,sent_at:new Date().toISOString(),
   drawings:drawings.map(d=>{

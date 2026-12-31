@@ -55,13 +55,13 @@ a{color:#9cf}
 <button id="sendBtn" type="button">📤 モコに送る</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v3 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。Goldは業者価格に合わせて−5ドル補正。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v4 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（Gold −6.8ドル補正・BTC +20ドル補正、2026-12-31実測）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
-const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-5,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:0,dec:0}};
+const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
 let symbol="GOLD", tf="15m", tool="trend", candles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null;
 let scale=null;
 function validDrawing(d){
@@ -79,9 +79,20 @@ function drawingPrices(d){
  if(d.type==="range")return [d.top1,d.bottom1,d.top2,d.bottom2];
  if(d.type==="triangle")return [d.top.p1,d.top.p2,d.bottom.p1,d.bottom.p2];
  return [d.p1,d.p2];}
+function shiftDrawing(d,delta){
+ if(d.type==="range"){d.top1+=delta;d.bottom1+=delta;d.top2+=delta;d.bottom2+=delta;}
+ else if(d.type==="triangle"){d.top.p1+=delta;d.top.p2+=delta;d.bottom.p1+=delta;d.bottom.p2+=delta;}
+ else{d.p1+=delta;d.p2+=delta;}}
 function loadDrawings(){try{drawings=JSON.parse(localStorage.getItem("analysisDrawings_"+symbol)||"[]");
  if(!Array.isArray(drawings))drawings=[];
  drawings=drawings.filter(validDrawing);
+ // one-time basis migration: old offsets Gold -5 / BTC 0 -> new measured offsets
+ const basisKey="analysisOffsetBasis_"+symbol;
+ if(!localStorage.getItem(basisKey)){
+  const delta=SYMS[symbol].offset-(symbol==="GOLD"?-5:0);
+  if(delta)drawings.forEach(d=>shiftDrawing(d,delta));
+  localStorage.setItem(basisKey,String(SYMS[symbol].offset));
+  saveDrawings();}
 }catch(e){drawings=[];}}
 function saveDrawings(){try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
 function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
@@ -139,7 +150,8 @@ function draw(){
   ctx.fillText(fmt(hover.p),plotW+4,hover.y);ctx.restore();}
  const last=candles[candles.length-1];
  $("price").textContent=fmt(last.c);
- $("meta").textContent=symbol+" "+tf+" / "+new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
+ $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(SYMS[symbol].offset>0?"+":"")+SYMS[symbol].offset+") / "
+  +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
 }
 function ptXY(t,p){if(!scale)return null;const v=scale.view;
  const t0=v[0].t,t1=v[v.length-1].t;

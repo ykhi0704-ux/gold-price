@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>実践分析チャート</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:8px}
+.row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+button{flex:1;min-width:52px;padding:12px 4px;font-size:16px;font-weight:700;border-radius:10px;border:1px solid #444;background:#222;color:#eee}
+button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
+button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
+#sendBtn{background:#145c2b;color:#fff;border-color:#4ade80;flex:1.4}
+#price{font-size:30px;font-weight:800;color:#ffd75e;line-height:1.1}
+.small{font-size:13px;color:#aaa}
+#hint{min-height:20px;font-size:14px;color:#cde}
+canvas{width:100%;height:56dvh;display:block;background:#141416;border-radius:10px;touch-action:none}
+a{color:#9cf}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="row">
+<button id="symGold" class="on" type="button">Gold</button>
+<button id="symBtc" type="button">BTC</button>
+<button type="button" onclick="location.href='./?v='+Date.now()" style="flex:.8">価格アプリ</button>
+</div>
+<div class="row" id="tfRow">
+<button data-tf="1m" type="button">1分</button>
+<button data-tf="5m" type="button">5分</button>
+<button data-tf="15m" class="on" type="button">15分</button>
+<button data-tf="1H" type="button">1時間</button>
+<button data-tf="4H" type="button">4時間</button>
+</div>
+<div><span id="price">---</span> <span class="small" id="meta">取得中…</span></div>
+<canvas id="cv"></canvas>
+<div class="row" style="margin-top:6px" id="toolRow">
+<button data-tool="trend" class="tool on" type="button">トレンドライン</button>
+<button data-tool="hline" class="tool" type="button">水平線</button>
+<button data-tool="fib" class="tool" type="button">フィボナッチ</button>
+</div>
+<div class="row">
+<button data-tool="erase" class="tool" type="button">消しゴム</button>
+<button id="clearBtn" type="button">全消去</button>
+<button id="sendBtn" type="button">📤 モコに送る</button>
+</div>
+<div id="hint">チャートをドラッグで線を引く（2点指定）</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v1 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。Goldは業者価格に合わせて−5ドル補正。</div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const API="https://www.okx.com/api/v5/market/";
+const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-5,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:0,dec:0}};
+let symbol="GOLD", tf="15m", tool="trend", candles=[], drawings=[], preview=null, dragStart=null;
+let scale=null;
+function loadDrawings(){try{drawings=JSON.parse(localStorage.getItem("analysisDrawings_"+symbol)||"[]");
+ if(!Array.isArray(drawings))drawings=[];
+ drawings=drawings.filter(d=>d&&["hline","trend","fib"].includes(d.type)&&[d.t1,d.p1,d.t2,d.p2].every(Number.isFinite));
+}catch(e){drawings=[];}}
+function saveDrawings(){try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
+function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
+ for(const v of vals){prev=prev===null?v:v*k+prev*(1-k);out.push(prev);}return out;}
+async function fetchCandles(){
+ try{
+  const r=await fetch(API+"candles?instId="+SYMS[symbol].inst+"&bar="+tf+"&limit=300");
+  const d=await r.json();const off=SYMS[symbol].offset;
+  candles=(d.data||[]).map(a=>({t:+a[0],o:+a[1]+off,h:+a[2]+off,l:+a[3]+off,c:+a[4]+off}))
+   .sort((a,b)=>a.t-b.t);
+  draw();
+ }catch(e){$("meta").textContent="取得に失敗しました（通信確認）";}
+}
+function fmt(p){return p.toLocaleString("ja-JP",{minimumFractionDigits:SYMS[symbol].dec,maximumFractionDigits:SYMS[symbol].dec});}
+function draw(){
+ const cv=$("cv"),dpr=window.devicePixelRatio||1;
+ const W=cv.clientWidth,H=cv.clientHeight;
+ if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr;}
+ const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,W,H);
+ if(!candles.length)return;
+ const view=candles.slice(-90);
+ const padR=64,plotW=W-padR,plotH=H-18;
+ let lo=1e18,hi=-1e18;view.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h);});
+ drawings.concat(preview?[preview]:[]).forEach(d=>{lo=Math.min(lo,d.p1,d.p2);hi=Math.max(hi,d.p1,d.p2);});
+ const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
+ const step=plotW/view.length;
+ const x=i=>step*i+step/2, y=p=>plotH-(p-lo)/(hi-lo)*plotH;
+ scale={view,step,plotW,plotH,lo,hi,x,y};
+ // grid + price labels
+ ctx.font="11px sans-serif";ctx.textBaseline="middle";
+ for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,yy=y(p);
+  ctx.strokeStyle="#2a2a2e";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
+  ctx.fillStyle="#aaa";ctx.fillText(fmt(p),plotW+4,yy);}
+ // candles
+ view.forEach((c,i)=>{const up=c.c>=c.o,col=up?"#26a69a":"#ef5350";
+  ctx.strokeStyle=col;ctx.fillStyle=col;
+  ctx.beginPath();ctx.moveTo(x(i),y(c.h));ctx.lineTo(x(i),y(c.l));ctx.stroke();
+  const bw=Math.max(2,step*0.65),top=y(Math.max(c.o,c.c)),bot=y(Math.min(c.o,c.c));
+  ctx.fillRect(x(i)-bw/2,top,bw,Math.max(1,bot-top));});
+ // EMAs (computed on full series, drawn on view)
+ const closes=candles.map(c=>c.c),start=candles.length-view.length;
+ [[25,"#4dd0e1"],[200,"#fb923c"]].forEach(([n,col])=>{
+  const e=ema(closes,n);ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.beginPath();
+  view.forEach((c,i)=>{const xx=x(i),yy=y(e[start+i]);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
+  ctx.stroke();ctx.lineWidth=1;});
+ // drawings
+ drawings.forEach(d=>drawOne(ctx,d,false));
+ if(preview)drawOne(ctx,preview,true);
+ const last=candles[candles.length-1];
+ $("price").textContent=fmt(last.c);
+ $("meta").textContent=symbol+" "+tf+" / "+new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
+}
+function ptXY(t,p){if(!scale)return null;const v=scale.view;
+ const t0=v[0].t,t1=v[v.length-1].t;
+ const frac=v.length>1?(t-t0)/(t1-t0):0;
+ return {x:scale.step/2+frac*(scale.plotW-scale.step),y:scale.y(p)};}
+function drawOne(ctx,d,prev){
+ ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=1.8;
+ const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B){ctx.restore();return;}
+ const seg=(a,b,col,dash)=>{ctx.strokeStyle=col;ctx.setLineDash(dash||[]);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);};
+ if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},"#ffd75e");}
+ else if(d.type==="trend"){seg(A,B,"#4dd0e1");
+  // extend a little beyond both ends for readability
+  const dx=B.x-A.x,dy=B.y-A.y;
+  seg({x:A.x-dx*0.3,y:A.y-dy*0.3},{x:B.x+dx*0.3,y:B.y+dy*0.3},"rgba(77,208,225,.35)");}
+ else if(d.type==="fib"){
+  [0,0.236,0.382,0.5,0.618,0.7,0.786,1].forEach(r=>{
+   const p=d.p1+(d.p2-d.p1)*r,yy=scale.y(p),main=(r===0.5||r===0.618||r===0.7);
+   seg({x:0,y:yy},{x:scale.plotW,y:yy},main?"#ffd75e":"rgba(255,215,94,.45)",main?[]:[4,4]);
+   ctx.fillStyle="#ffd75e";ctx.font="11px sans-serif";
+   ctx.fillText((r*100).toFixed(1)+"% "+fmt(p),4,yy-7);});
+  seg(A,B,"rgba(255,215,94,.6)");}
+ ctx.restore();
+}
+function xyToPt(px,py){if(!scale)return null;const v=scale.view;
+ const frac=Math.max(0,Math.min(1,(px-scale.step/2)/Math.max(1,scale.plotW-scale.step)));
+ const t=v[0].t+frac*(v[v.length-1].t-v[0].t);
+ const p=scale.lo+(scale.plotH-py)/scale.plotH*(scale.hi-scale.lo);
+ return {t:Math.round(t),p};}
+const cv=$("cv");let downXY=null;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);
+ const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
+ dragStart=xyToPt(downXY.x,downXY.y);});
+cv.addEventListener("pointermove",e=>{if(!dragStart||tool==="hline"||tool==="erase")return;
+ const r=cv.getBoundingClientRect(),cur=xyToPt(e.clientX-r.left,e.clientY-r.top);
+ if(cur){preview={type:tool,t1:dragStart.t,p1:dragStart.p,t2:cur.t,p2:cur.p};draw();}});
+cv.addEventListener("pointerup",e=>{
+ const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cur=xyToPt(px,py);
+ if(cur&&dragStart){
+  if(tool==="erase"){eraseNear(px,py);}
+  else if(tool==="hline"){drawings.push({type:"hline",t1:cur.t,p1:cur.p,t2:cur.t,p2:cur.p});saveDrawings();
+   $("hint").textContent="水平線を引きました（"+drawings.length+"本）";}
+  else if(Math.hypot(px-downXY.x,py-downXY.y)>8){
+   drawings.push({type:tool,t1:dragStart.t,p1:dragStart.p,t2:cur.t,p2:cur.p});saveDrawings();
+   $("hint").textContent="線を引きました（"+drawings.length+"本）。モコに送るで共有できます";}
+ }
+ preview=null;dragStart=null;draw();});
+function eraseNear(px,py){
+ let best=-1,bestD=28;
+ drawings.forEach((d,i)=>{const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B)return;
+  let dd;
+  if(d.type==="hline")dd=Math.abs(py-A.y);
+  else if(d.type==="fib"){dd=1e9;[0,0.236,0.382,0.5,0.618,0.7,0.786,1].forEach(r=>{
+    dd=Math.min(dd,Math.abs(py-scale.y(d.p1+(d.p2-d.p1)*r)));});}
+  else{const vx=B.x-A.x,vy=B.y-A.y;
+   const tt=Math.max(0,Math.min(1,((px-A.x)*vx+(py-A.y)*vy)/((vx*vx+vy*vy)||1)));
+   dd=Math.hypot(px-(A.x+vx*tt),py-(A.y+vy*tt));}
+  if(dd<bestD){bestD=dd;best=i;}});
+ if(best>=0){drawings.splice(best,1);saveDrawings();
+  $("hint").textContent="1本消しました（残り"+drawings.length+"本）";}
+ else $("hint").textContent="消したい線の近くをタップしてください";
+}
+function setSymbol(s){symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
+ $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles();}
+$("symGold").onclick=()=>setSymbol("GOLD");
+$("symBtc").onclick=()=>setSymbol("BTC");
+$("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;
+ tf=b.dataset.tf;document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
+ fetchCandles();});
+document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
+ tool=b.dataset.tool;
+ document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x===b));
+ $("hint").textContent=tool==="hline"?"チャートをタップで水平線":
+  tool==="erase"?"消したい線の近くをタップ":"チャートをドラッグで線を引く（2点指定）";});
+$("clearBtn").onclick=()=>{drawings=[];saveDrawings();draw();
+ $("hint").textContent="全部消しました";};
+// drawings-share-v1: 引いた線だけをモコへ送る（残高・EA設定は送らない）
+$("sendBtn").onclick=async()=>{
+ if(!drawings.length){$("hint").textContent="送る線がありません。先に線を引いてください";return;}
+ const payload={v:1,symbol:symbol,timeframe:tf,sent_at:new Date().toISOString(),
+  drawings:drawings.map(d=>({type:d.type,t1:d.t1,p1:d.p1,t2:d.t2,p2:d.p2}))};
+ const body=new URLSearchParams();
+ body.set("entry.685950742",symbol);
+ body.set("entry.1919937775",tf);
+ body.set("entry.728438420",JSON.stringify(payload));
+ body.set("entry.1849578086",payload.sent_at);
+ $("hint").textContent="送信中…";
+ try{
+  await fetch("https://docs.google.com/forms/d/e/1FAIpQLScWMCPgb9Ldd-BsQMZKYfmWDQqZR4B_XT9MtM0MIPw7LNt_nQ/formResponse",
+   {method:"POST",mode:"no-cors",body:body});
+  $("hint").textContent="モコに送りました（"+symbol+"・"+drawings.length+"本）";
+ }catch(e){
+  try{await navigator.clipboard.writeText(JSON.stringify(payload));
+   $("hint").textContent="送信できなかったので線データをコピーしました。チャットに貼ってください";
+  }catch(e2){$("hint").textContent="送信に失敗しました。通信を確認してもう一度押してください";}
+ }
+};
+window.addEventListener("resize",draw);
+loadDrawings();fetchCandles();setInterval(fetchCandles,15000);
+</script>
+</body>
+</html>

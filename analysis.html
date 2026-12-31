@@ -6,7 +6,11 @@
 <title>実践分析チャート</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-.wrap{max-width:900px;margin:0 auto;padding:8px}
+.wrap{max-width:1100px;margin:0 auto;padding:8px}
+.wrap:fullscreen{background:#111;overflow:auto;padding:10px}
+.wrap.pseudo{position:fixed;inset:0;z-index:50;background:#111;overflow:auto;padding:10px}
+.wrap:fullscreen canvas,.wrap.pseudo canvas{height:calc(100dvh - 350px);min-height:300px}
+@media(min-width:700px){canvas{height:56dvh}button{padding:13px 4px}}
 .row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 button{flex:1;min-width:52px;padding:12px 4px;font-size:16px;font-weight:700;border-radius:10px;border:1px solid #444;background:#222;color:#eee}
 button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
@@ -15,7 +19,7 @@ button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
 #price{font-size:30px;font-weight:800;color:#ffd75e;line-height:1.1}
 .small{font-size:13px;color:#aaa}
 #hint{min-height:20px;font-size:14px;color:#cde}
-canvas{width:100%;height:50dvh;display:block;background:#141416;border-radius:10px;touch-action:none}
+canvas{width:100%;height:48dvh;display:block;background:#141416;border-radius:10px;touch-action:none;cursor:crosshair}
 a{color:#9cf}
 </style>
 </head>
@@ -25,6 +29,7 @@ a{color:#9cf}
 <button id="symGold" class="on" type="button">Gold</button>
 <button id="symBtc" type="button">BTC</button>
 <button type="button" onclick="location.href='./?v='+Date.now()" style="flex:.8">価格アプリ</button>
+<button id="fsBtn" type="button" style="flex:.8">⛶ 全画面</button>
 </div>
 <div class="row" id="tfRow">
 <button data-tf="1m" type="button">1分</button>
@@ -49,15 +54,15 @@ a{color:#9cf}
 <button id="clearBtn" type="button">全消去</button>
 <button id="sendBtn" type="button">📤 モコに送る</button>
 </div>
-<div id="hint">チャートをドラッグで線を引く（2点指定）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v2 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。Goldは業者価格に合わせて−5ドル補正。</div>
+<div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v3 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。Goldは業者価格に合わせて−5ドル補正。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-5,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:0,dec:0}};
-let symbol="GOLD", tf="15m", tool="trend", candles=[], drawings=[], preview=null, dragStart=null, adjust=null;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null;
 let scale=null;
 function validDrawing(d){
  if(!d)return false;
@@ -126,6 +131,12 @@ function draw(){
  // drawings
  drawings.forEach(d=>drawOne(ctx,d,false));
  if(preview)drawOne(ctx,preview,true);
+ if(hover&&scale){ctx.save();ctx.strokeStyle="rgba(255,255,255,.35)";
+  ctx.setLineDash([4,4]);ctx.beginPath();
+  ctx.moveTo(hover.x,0);ctx.lineTo(hover.x,plotH);
+  ctx.moveTo(0,hover.y);ctx.lineTo(plotW,hover.y);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ffd75e";ctx.font="12px sans-serif";
+  ctx.fillText(fmt(hover.p),plotW+4,hover.y);ctx.restore();}
  const last=candles[candles.length-1];
  $("price").textContent=fmt(last.c);
  $("meta").textContent=symbol+" "+tf+" / "+new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
@@ -228,13 +239,25 @@ function applyAdjust(cur){
   else{
    line.t2=Math.max(line.t1,cur.t);
    line.p2=isTop?Math.max(other.p2+gap,cur.p):Math.min(other.p2-gap,cur.p);}}}
-cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"&&e.button!==0)return;
+ cv.setPointerCapture(e.pointerId);hover=null;
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
  adjust=findHandle(downXY.x,downXY.y);
  dragStart=xyToPt(downXY.x,downXY.y);});
-cv.addEventListener("pointermove",e=>{if(!dragStart||tool==="hline"||tool==="erase")return;
- const r=cv.getBoundingClientRect(),cur=xyToPt(e.clientX-r.left,e.clientY-r.top);
+cv.addEventListener("pointermove",e=>{
+ const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ const cur=xyToPt(px,py);
+ if(!dragStart){ // hover (mouse / pen): crosshair + cursor over handles
+  if(e.pointerType==="mouse"||e.pointerType==="pen"){
+   hover=cur?{x:px,y:py,p:cur.p}:null;
+   cv.style.cursor=findHandle(px,py)?"grab":tool==="erase"?"pointer":"crosshair";
+   draw();}
+  return;}
+ if(tool==="hline"||tool==="erase")return;
  if(!cur)return;
+ cv.style.cursor=adjust?"grabbing":"crosshair";
  if(adjust){applyAdjust(cur);draw();return;}
  preview=makeShape(dragStart,cur);draw();});
 cv.addEventListener("pointerup",e=>{
@@ -255,7 +278,8 @@ cv.addEventListener("pointerup",e=>{
      :"線を引きました（"+drawings.length+"本）。モコに送るで共有できます";}
    else $("hint").textContent="もう少し大きくドラッグしてください";}
  }
- preview=null;dragStart=null;adjust=null;draw();});
+ preview=null;dragStart=null;adjust=null;cv.style.cursor="crosshair";draw();});
+cv.addEventListener("pointerleave",()=>{if(hover){hover=null;draw();}});
 function eraseNear(px,py){
  let best=-1,bestD=28;
  const segDist=(a,b)=>{const vx=b.x-a.x,vy=b.y-a.y;
@@ -330,6 +354,19 @@ $("sendBtn").onclick=async()=>{
   }catch(e2){$("hint").textContent="送信に失敗しました。通信を確認してもう一度押してください";}
  }
 };
+const wrapEl=document.querySelector(".wrap");
+function fsLabel(){const on=document.fullscreenElement||wrapEl.classList.contains("pseudo");
+ $("fsBtn").textContent=on?"⛶ 全画面解除":"⛶ 全画面";
+ setTimeout(draw,60);}
+$("fsBtn").onclick=async()=>{
+ try{
+  if(document.fullscreenElement){await document.exitFullscreen();}
+  else if(wrapEl.classList.contains("pseudo")){wrapEl.classList.remove("pseudo");}
+  else if(wrapEl.requestFullscreen){await wrapEl.requestFullscreen();}
+  else{wrapEl.classList.add("pseudo");}
+ }catch(e){wrapEl.classList.toggle("pseudo");}
+ fsLabel();};
+document.addEventListener("fullscreenchange",fsLabel);
 window.addEventListener("resize",draw);
 loadDrawings();fetchCandles();setInterval(fetchCandles,15000);
 </script>

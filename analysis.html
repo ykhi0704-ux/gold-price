@@ -65,7 +65,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v9 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v10 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -298,7 +298,7 @@ function findHandle(px,py,onlyIndex){
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
  return best;}
-const ADJUST_SENSITIVITY=1/9; // 調整中のつまみはドラッグ量の1/9だけ動く（微調整用、v8の1/3からさらに1/3）
+const ADJUST_SENSITIVITY=1/18; // 調整中のつまみはドラッグ量の1/18だけ動く（微調整用、v9の1/9からさらに半分）
 function applyAdjust(cur){
  const d=drawings[adjust.i];if(!d||!cur||!adjust.orig||!adjust.startPt)return;
  const o=adjust.orig;

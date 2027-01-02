@@ -395,8 +395,8 @@ function findHandle(px,py,onlyIndex){
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
  return best;}
-const ADJUST_SENSITIVITY=1/288; // 調整中のつまみは価格方向はドラッグ量の1/288だけ動く（微調整用、v28の1/72から1/4に大幅減速。全描画共通）
-const ADJUST_TIME_SENSITIVITY=1/48; // 時間方向は未来エリアまで届くよう価格より速いが、v28の1/12から1/4の1/48に大幅減速
+const ADJUST_SENSITIVITY=1/7200; // 調整中のつまみは価格方向はドラッグ量の1/7200だけ動く（v28の1/72の100分の1。本人指定「今の百分の一ぐらいでいい」。全描画共通）
+const ADJUST_TIME_SENSITIVITY=1/1200; // 時間方向もv28の1/12の100分の1の1/1200に大幅減速（本人指定）
 function applyAdjust(cur,px,py){
  const d=drawings[adjust.i];if(!d||!cur||!adjust.orig||!adjust.startPt)return;
  const o=adjust.orig;

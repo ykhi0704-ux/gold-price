@@ -52,7 +52,7 @@ a{color:#9cf}
 <button data-tf="1W" type="button">週足</button>
 </div>
 <div class="row" id="toolRow">
-<button data-tool="trend" class="tool on" type="button">トレンドライン</button>
+<button data-tool="trend" class="tool" type="button">トレンドライン</button>
 <button data-tool="hline" class="tool" type="button">水平線</button>
 <button data-tool="fib" class="tool" type="button">フィボナッチ</button>
 </div>
@@ -69,15 +69,15 @@ a{color:#9cf}
 <button id="cancelBtn" type="button">キャンセル（消す）</button>
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
-<div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v20 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v21 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false;
+let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false;
 const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
@@ -382,6 +382,11 @@ cv.addEventListener("pointerdown",e=>{
   if(!adjust)dragStart=null;
   if(!adjust)$("hint").textContent="調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";
   return;}
+ if(!tool){dragStart=null;adjust=null;preview=null;
+  $("hint").textContent=nearestDrawing(downXY.x,downXY.y,HOVER_DIST)>=0
+   ?"選択は解除中です。この線を消すには「🧽 消しゴム」を押してからクリック、または右クリックしてください"
+   :"選択は解除中です。線を引くには下の描画ボタンを押してください（もう一回押すと解除）";
+  draw();return;}
  dragStart=xyToPt(downXY.x,downXY.y);
  adjust=beginAdjust(findHandle(downXY.x,downXY.y),dragStart);
  if(adjust)setEditing(adjust.i); // 既存の線の丸を掴んだらその線の調整に入る
@@ -497,16 +502,29 @@ function lockNear(px,py){
    :"🔓 "+(TOOL_NAMES[d.type]||"線")+"のロックを解除しました";}
  else $("hint").textContent="ロック／解除したい線にマウスを合わせて（色が反転します）クリックしてください";
 }
+function setTool(t,msg){
+ tool=t;
+ document.body.classList.toggle("erase-mode",tool==="erase");
+ document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool===tool));
+ $("hint").textContent=msg||(tool===null?"選択を解除しました。チャートを触っても線は出ません（引くには描画ボタンを押してください）":
+  tool==="hline"?"チャートをタップで水平線（もう一回押すと解除）":
+  tool==="erase"?"🧽 消しゴム中（赤い枠）：色が反転した線をクリックするとその線だけ消えます（🔒は消えません。もう一回押すと解除）":
+  tool==="lock"?"ロック中：線にマウスを合わせると色が反転、クリックでロック／解除が切り替わります（もう一回押すと解除）":
+  tool==="range"?"ドラッグでレンジを引く。右側の丸で上下調整（中心は点線。もう一回押すと解除）":
+  tool==="triangle"?"ドラッグで三角持ち合いを引く。丸で上下辺を調整（もう一回押すと解除）":
+  "チャートをドラッグで線を引く（2点指定。もう一回押すと解除）");
+ draw();}
 $("doneBtn").onclick=()=>{
  const d=editing!==null?drawings[editing]:null;
- finishEditing(d?(TOOL_NAMES[d.type]||"線")+"の調整が完了しました（"+drawings.length+"本）。次の線を引けます／モコに送るで共有できます":null);};
+ finishEditing(null);
+ // 完了後は選択を自動解除し、チャートを触るたびに線が増えないようにする
+ setTool(null,d?(TOOL_NAMES[d.type]||"線")+"の調整が完了しました（"+drawings.length+"本）。選択は解除しました。次の線は描画ボタンを押してください／モコに送るで共有できます":null);};
 $("cancelBtn").onclick=()=>{
  if(editing===null)return;
  const d=drawings[editing];
  if(d&&d.locked){$("hint").textContent="🔒 ロック中の線は消せません";return;}
  drawings.splice(editing,1);saveDrawings();setEditing(null);
- $("hint").textContent=(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）";
- draw();};
+ setTool(null,(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）。選択は解除しました");};
 function setSymbol(s){setEditing(null);pricePan=0;wheelAccum=0;symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
  $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles();}
 $("symGold").onclick=()=>setSymbol("GOLD");
@@ -516,16 +534,8 @@ $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf
  fetchCandles();});
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setEditing(null); // ツールを替えたら調整は完了扱い
- tool=b.dataset.tool;
- document.body.classList.toggle("erase-mode",tool==="erase");
- document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x===b));
- $("hint").textContent=tool==="hline"?"チャートをタップで水平線":
-  tool==="erase"?"🧽 消しゴム中（赤い枠）：色が反転した線をクリックするとその線だけ消えます（🔒は消えません）":
-  tool==="lock"?"ロック中：線にマウスを合わせると色が反転、クリックでロック／解除が切り替わります":
-  tool==="range"?"ドラッグでレンジを引く。右側の丸で上下調整（中心は点線）":
-  tool==="triangle"?"ドラッグで三角持ち合いを引く。丸で上下辺を調整":
-  "チャートをドラッグで線を引く（2点指定）";
- draw();});
+ // 同じボタンをもう一回押したら選択解除（チャートを触っても線が出てこない）
+ setTool(tool===b.dataset.tool?null:b.dataset.tool);});
 $("clearBtn").onclick=()=>{setEditing(null);hoverIndex=null;
  const locked=drawings.filter(d=>d.locked);drawings=locked;saveDrawings();draw();
  $("hint").textContent=locked.length?"ロック中の"+locked.length+"本を残して消しました":"全部消しました";};

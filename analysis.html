@@ -56,6 +56,7 @@ a{color:#9cf}
 <button data-tool="range" class="tool" type="button">レンジ</button>
 <button data-tool="triangle" class="tool" type="button">三角持ち合い</button>
 <button data-tool="erase" class="tool" type="button">消しゴム</button>
+<button data-tool="lock" class="tool" type="button">🔒 ロック</button>
 </div>
 <div class="row">
 <button id="clearBtn" type="button">全消去</button>
@@ -67,14 +68,14 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v16 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v17 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, editing=null, wheelAccum=0, pricePan=0;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0;
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
 function setEditing(i){
@@ -195,7 +196,7 @@ function draw(){
   view.forEach((c,i)=>{const xx=x(i),yy=y(e[start+i]);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
   ctx.stroke();ctx.lineWidth=1;});
  // drawings
- drawings.forEach((d,i)=>drawOne(ctx,d,false,i===editing));
+ drawings.forEach((d,i)=>drawOne(ctx,d,false,i===editing,i===hoverIndex));
  if(preview)drawOne(ctx,preview,true,true);
  if(hover&&scale){ctx.save();ctx.strokeStyle="rgba(255,255,255,.35)";
   ctx.setLineDash([4,4]);ctx.beginPath();
@@ -214,8 +215,10 @@ function ptXY(t,p){if(!scale)return null;const v=scale.view;
  return {x:scale.step/2+frac*(scale.plotW-scale.step),y:scale.y(p)};}
 function handleDot(ctx,pt,col){ctx.beginPath();ctx.arc(pt.x,pt.y,10,0,Math.PI*2);
  ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#fff";ctx.stroke();ctx.lineWidth=1;}
-function drawOne(ctx,d,prev,showHandles){
- ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=1;
+function drawOne(ctx,d,prev,showHandles,isHover){
+ ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=isHover?2.5:1;
+ // マウスが当たった線は色を反転して分かるようにする
+ const CY=isHover?"#ff5722":"#4dd0e1", YE=isHover?"#7c3aed":"#ffd75e", PU=isHover?"#ffd75e":"#c4b5fd";
  const seg=(a,b,col,dash)=>{ctx.strokeStyle=col;ctx.setLineDash(dash||[]);
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);};
  if(d.type==="range"){
@@ -224,14 +227,15 @@ function drawOne(ctx,d,prev,showHandles){
   ctx.beginPath();ctx.moveTo(TL.x,TL.y);ctx.lineTo(TR.x,TR.y);
   ctx.lineTo(BR.x,BR.y);ctx.lineTo(BL.x,BL.y);ctx.closePath();
   ctx.fillStyle="rgba(77,208,225,.10)";ctx.fill();
-  seg(TL,TR,"#4dd0e1");seg(BL,BR,"#4dd0e1");
-  seg(TL,BL,"rgba(77,208,225,.45)");seg(TR,BR,"rgba(77,208,225,.45)");
+  seg(TL,TR,CY);seg(BL,BR,CY);
+  seg(TL,BL,isHover?"rgba(255,87,34,.6)":"rgba(77,208,225,.45)");seg(TR,BR,isHover?"rgba(255,87,34,.6)":"rgba(77,208,225,.45)");
   // center line (dashed)
-  seg(ptXY(d.t1,(d.top1+d.bottom1)/2),ptXY(d.t2,(d.top2+d.bottom2)/2),"#ffd75e",[6,5]);
+  seg(ptXY(d.t1,(d.top1+d.bottom1)/2),ptXY(d.t2,(d.top2+d.bottom2)/2),YE,[6,5]);
   ctx.fillStyle="#cde";ctx.font="11px sans-serif";
   ctx.fillText("上限 "+fmt(d.top2),Math.max(2,TR.x-86),TR.y-13);
   ctx.fillText("下限 "+fmt(d.bottom2),Math.max(2,BR.x-86),BR.y+13);
-  if(showHandles){[TL,TR,BL,BR].forEach(pt=>handleDot(ctx,pt,"#4dd0e1"));}
+  if(showHandles){[TL,TR,BL,BR].forEach(pt=>handleDot(ctx,pt,CY));}
+  if(d.locked)lockMark(ctx,(TL.x+BR.x)/2,TL.y-14);
   ctx.restore();return;}
  if(d.type==="triangle"){
   const T1=ptXY(d.top.t1,d.top.p1),T2=ptXY(d.top.t2,d.top.p2);
@@ -240,34 +244,38 @@ function drawOne(ctx,d,prev,showHandles){
   ctx.beginPath();ctx.moveTo(T1.x,T1.y);ctx.lineTo(T2.x,T2.y);
   ctx.lineTo(B2.x,B2.y);ctx.lineTo(B1.x,B1.y);ctx.closePath();
   ctx.fillStyle="rgba(196,181,253,.10)";ctx.fill();
-  seg(T1,T2,"#c4b5fd");seg(B1,B2,"#c4b5fd");
+  seg(T1,T2,PU);seg(B1,B2,PU);
   seg(ptXY(d.top.t1,(d.top.p1+d.bottom.p1)/2),ptXY(d.top.t2,(d.top.p2+d.bottom.p2)/2),
-   "rgba(255,215,94,.8)",[6,5]);
-  if(showHandles){[T1,T2,B1,B2].forEach(pt=>handleDot(ctx,pt,"#7c3aed"));}
+   isHover?"rgba(124,58,237,.9)":"rgba(255,215,94,.8)",[6,5]);
+  if(showHandles){[T1,T2,B1,B2].forEach(pt=>handleDot(ctx,pt,isHover?"#ffd75e":"#7c3aed"));}
+  if(d.locked)lockMark(ctx,(T1.x+T2.x)/2,T1.y-14);
   ctx.restore();return;}
  const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B){ctx.restore();return;}
- if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},"#ffd75e");}
+ if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},YE);}
  else if(d.type==="trend"){
   // 2つの丸を通る直線を左右両方向へ画面端まで延長する
   const dx=B.x-A.x,dy=B.y-A.y;
-  if(Math.abs(dx)<0.001){seg({x:A.x,y:0},{x:A.x,y:scale.plotH},"#4dd0e1");}
+  if(Math.abs(dx)<0.001){seg({x:A.x,y:0},{x:A.x,y:scale.plotH},CY);}
   else{const slope=dy/dx;
-   seg({x:0,y:A.y-slope*A.x},{x:scale.plotW,y:A.y+slope*(scale.plotW-A.x)},"#4dd0e1");}}
+   seg({x:0,y:A.y-slope*A.x},{x:scale.plotW,y:A.y+slope*(scale.plotW-A.x)},CY);}}
  else if(d.type==="fib"){
   FIB_LEVELS.forEach(r=>{
    const p=d.p1+(d.p2-d.p1)*r,yy=scale.y(p);
    const main=[0,0.2,0.5,0.7,1,1.2,2].includes(r);
-   seg({x:0,y:yy},{x:scale.plotW,y:yy},main?"rgba(255,215,94,.9)":"rgba(255,215,94,.35)",main?[]:[4,4]);
-   ctx.fillStyle=main?"#ffd75e":"rgba(255,215,94,.65)";ctx.font="11px sans-serif";
+   seg({x:0,y:yy},{x:scale.plotW,y:yy},isHover?(main?"rgba(124,58,237,.95)":"rgba(124,58,237,.45)"):(main?"rgba(255,215,94,.9)":"rgba(255,215,94,.35)"),main?[]:[4,4]);
+   ctx.fillStyle=isHover?(main?"#c4b5fd":"rgba(196,181,253,.7)"):(main?"#ffd75e":"rgba(255,215,94,.65)");ctx.font="11px sans-serif";
    const pct=(r*100)%1?(r*100).toFixed(1):String(r*100);
    ctx.fillText(pct+"% "+fmt(p),4,yy-7);});
-  seg(A,B,"rgba(255,215,94,.6)");}
+  seg(A,B,isHover?"rgba(124,58,237,.8)":"rgba(255,215,94,.6)");}
  if(showHandles){
-  if(d.type==="hline")handleDot(ctx,{x:scale.plotW/2,y:A.y},"#ffd75e");
-  else{const col=d.type==="fib"?"#ffd75e":"#4dd0e1";
+  if(d.type==="hline")handleDot(ctx,{x:scale.plotW/2,y:A.y},YE);
+  else{const col=d.type==="fib"?YE:CY;
    handleDot(ctx,A,col);handleDot(ctx,B,col);}}
+ if(d.locked)lockMark(ctx,d.type==="hline"?scale.plotW/2:(A.x+B.x)/2,(d.type==="hline"?A.y:(A.y+B.y)/2)-14);
  ctx.restore();
 }
+function lockMark(ctx,x,y){ctx.save();ctx.font="14px sans-serif";ctx.textAlign="center";
+ ctx.fillText("🔒",Math.max(10,Math.min(scale?scale.plotW-10:x,x)),y);ctx.restore();}
 function xyToPt(px,py){if(!scale)return null;const v=scale.view;
  const frac=Math.max(0,Math.min(1,(px-scale.step/2)/Math.max(1,scale.plotW-scale.step)));
  const t=v[0].t+frac*(v[v.length-1].t-v[0].t);
@@ -297,6 +305,7 @@ function findHandle(px,py,onlyIndex){
  if(tool==="erase"&&onlyIndex===undefined)return null;
  let best=null,bestD=38;
  drawings.forEach((d,i)=>{
+  if(d.locked)return; // ロック中の線はつまみで動かせない
   if(onlyIndex!==undefined&&onlyIndex!==null){if(i!==onlyIndex)return;}
   else if(d.type!==tool)return;
   handlesOf(d).forEach(h=>{if(!h.pt)return;
@@ -342,7 +351,7 @@ function beginAdjust(found,startPt){
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 cv.addEventListener("pointerdown",e=>{
  if(e.pointerType==="mouse"&&e.button!==0)return;
- cv.setPointerCapture(e.pointerId);hover=null;
+ cv.setPointerCapture(e.pointerId);hover=null;if(tool!=="erase"&&tool!=="lock")hoverIndex=null;
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
  if(editing!==null){
   // 調整中: この線の丸だけ掴める。チャートを触っても新しい線は増えない
@@ -361,13 +370,15 @@ cv.addEventListener("pointermove",e=>{
  if(!dragStart){ // hover (mouse / pen): crosshair + cursor over handles
   if(e.pointerType==="mouse"||e.pointerType==="pen"){
    hover=cur?{x:px,y:py,p:cur.p}:null;
+   const ni=nearestDrawing(px,py,14);
+   hoverIndex=ni>=0?ni:null; // 当たった線は色が反転する
    const h=editing!==null?findHandle(px,py,editing):findHandle(px,py);
-   cv.style.cursor=h?"grab":tool==="erase"?"pointer":"crosshair";
+   cv.style.cursor=h?"grab":(hoverIndex!==null&&(tool==="erase"||tool==="lock"))?"pointer":"crosshair";
    draw();}
   return;}
  if(!cur)return;
  if(adjust){cv.style.cursor="grabbing";applyAdjust(cur);draw();return;}
- if(tool==="hline"||tool==="erase")return;
+ if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cur=xyToPt(px,py);
@@ -377,6 +388,7 @@ function endPointer(e){
    +"を調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";}
  else if(editing===null&&cur&&dragStart){
   if(tool==="erase"){eraseNear(px,py);}
+  else if(tool==="lock"){lockNear(px,py);}
   else if(tool==="hline"){drawings.push({type:"hline",t1:cur.t,p1:cur.p,t2:cur.t,p2:cur.p});saveDrawings();
    setEditing(drawings.length-1);
    $("hint").textContent="水平線を引きました。丸を上下ドラッグで微調整、終わったら「✓ 完了」";}
@@ -391,7 +403,7 @@ function endPointer(e){
  preview=null;dragStart=null;adjust=null;cv.style.cursor="crosshair";draw();}
 cv.addEventListener("pointerup",endPointer);
 cv.addEventListener("pointercancel",endPointer);
-cv.addEventListener("pointerleave",()=>{if(hover){hover=null;draw();}});
+cv.addEventListener("pointerleave",()=>{if(hover||hoverIndex!==null){hover=null;hoverIndex=null;draw();}});
 cv.addEventListener("wheel",e=>{
  e.preventDefault(); // チャート上ではページがスクロールしないようにする
  if(!scale)return;
@@ -406,33 +418,51 @@ cv.addEventListener("wheel",e=>{
  if(scale)$("hint").textContent="価格軸を上下にずらしました：表示 "+fmt(scale.lo)+"〜"+fmt(scale.hi)
   +"（ホイール上回しで上・下回しで下、銘柄や時間足を替えると戻ります）";
 },{passive:false});
-function eraseNear(px,py){
- let best=-1,bestD=28;
- const segDist=(a,b)=>{const vx=b.x-a.x,vy=b.y-a.y;
-  const tt=Math.max(0,Math.min(1,((px-a.x)*vx+(py-a.y)*vy)/((vx*vx+vy*vy)||1)));
-  return Math.hypot(px-(a.x+vx*tt),py-(a.y+vy*tt));};
- drawings.forEach((d,i)=>{
-  let dd;
-  if(d.type==="range"||d.type==="triangle"){
-   const pts=d.type==="range"
-    ?[ptXY(d.t1,d.top1),ptXY(d.t2,d.top2),ptXY(d.t1,d.bottom1),ptXY(d.t2,d.bottom2)]
-    :[ptXY(d.top.t1,d.top.p1),ptXY(d.top.t2,d.top.p2),ptXY(d.bottom.t1,d.bottom.p1),ptXY(d.bottom.t2,d.bottom.p2)];
-   if(pts.some(q=>!q))return;
-   dd=Math.min(segDist(pts[0],pts[1]),segDist(pts[2],pts[3]));
-   if(px>=Math.min(pts[0].x,pts[1].x)&&px<=Math.max(pts[0].x,pts[1].x)
-    &&py>=Math.min(pts[0].y,pts[1].y,pts[2].y,pts[3].y)
-    &&py<=Math.max(pts[0].y,pts[1].y,pts[2].y,pts[3].y))dd=0;
-   if(dd<bestD){bestD=dd;best=i;}
-   return;}
-  const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B)return;
-  if(d.type==="hline")dd=Math.abs(py-A.y);
-  else if(d.type==="fib"){dd=1e9;FIB_LEVELS.forEach(r=>{
-    dd=Math.min(dd,Math.abs(py-scale.y(d.p1+(d.p2-d.p1)*r)));});}
-  else dd=segDist(A,B);
+function segDistPx(px,py,a,b){const vx=b.x-a.x,vy=b.y-a.y;
+ const tt=Math.max(0,Math.min(1,((px-a.x)*vx+(py-a.y)*vy)/((vx*vx+vy*vy)||1)));
+ return Math.hypot(px-(a.x+vx*tt),py-(a.y+vy*tt));}
+function trendEnds(A,B){const dx=B.x-A.x,dy=B.y-A.y;
+ if(Math.abs(dx)<0.001)return [{x:A.x,y:0},{x:A.x,y:scale.plotH}];
+ const slope=dy/dx;
+ return [{x:0,y:A.y-slope*A.x},{x:scale.plotW,y:A.y+slope*(scale.plotW-A.x)}];}
+function drawingDist(d,px,py){
+ if(d.type==="range"||d.type==="triangle"){
+  const pts=d.type==="range"
+   ?[ptXY(d.t1,d.top1),ptXY(d.t2,d.top2),ptXY(d.t1,d.bottom1),ptXY(d.t2,d.bottom2)]
+   :[ptXY(d.top.t1,d.top.p1),ptXY(d.top.t2,d.top.p2),ptXY(d.bottom.t1,d.bottom.p1),ptXY(d.bottom.t2,d.bottom.p2)];
+  if(pts.some(q=>!q))return 1e9;
+  let dd=Math.min(segDistPx(px,py,pts[0],pts[1]),segDistPx(px,py,pts[2],pts[3]),
+   segDistPx(px,py,pts[0],pts[2]),segDistPx(px,py,pts[1],pts[3]));
+  if(px>=Math.min(pts[0].x,pts[1].x)&&px<=Math.max(pts[0].x,pts[1].x)
+   &&py>=Math.min(pts[0].y,pts[1].y,pts[2].y,pts[3].y)
+   &&py<=Math.max(pts[0].y,pts[1].y,pts[2].y,pts[3].y))dd=0;
+  return dd;}
+ const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B)return 1e9;
+ if(d.type==="hline")return Math.abs(py-A.y);
+ if(d.type==="fib"){let dd=1e9;FIB_LEVELS.forEach(r=>{
+   dd=Math.min(dd,Math.abs(py-scale.y(d.p1+(d.p2-d.p1)*r)));});return dd;}
+ const ends=trendEnds(A,B);return segDistPx(px,py,ends[0],ends[1]);} // 延長部分も判定に含める
+function nearestDrawing(px,py,maxD){
+ let best=-1,bestD=maxD;
+ drawings.forEach((d,i)=>{const dd=drawingDist(d,px,py);
   if(dd<bestD){bestD=dd;best=i;}});
- if(best>=0){drawings.splice(best,1);saveDrawings();
+ return best;}
+function eraseNear(px,py){
+ const best=nearestDrawing(px,py,28);
+ if(best>=0){
+  if(drawings[best].locked){
+   $("hint").textContent="🔒 ロック中の線なので消せません（ロックボタンで解除してください）";return;}
+  drawings.splice(best,1);saveDrawings();hoverIndex=null;
   $("hint").textContent="1本消しました（残り"+drawings.length+"本）";}
- else $("hint").textContent="消したい線の近くをタップしてください";
+ else $("hint").textContent="消したい線にマウスを合わせて（色が反転します）クリックしてください";
+}
+function lockNear(px,py){
+ const best=nearestDrawing(px,py,28);
+ if(best>=0){const d=drawings[best];d.locked=!d.locked;saveDrawings();
+  $("hint").textContent=d.locked
+   ?"🔒 "+(TOOL_NAMES[d.type]||"線")+"をロックしました（消しゴムでも消えず、丸でも動かせません）"
+   :"🔓 "+(TOOL_NAMES[d.type]||"線")+"のロックを解除しました";}
+ else $("hint").textContent="ロック／解除したい線にマウスを合わせて（色が反転します）クリックしてください";
 }
 $("doneBtn").onclick=()=>{
  const d=editing!==null?drawings[editing]:null;
@@ -440,6 +470,7 @@ $("doneBtn").onclick=()=>{
 $("cancelBtn").onclick=()=>{
  if(editing===null)return;
  const d=drawings[editing];
+ if(d&&d.locked){$("hint").textContent="🔒 ロック中の線は消せません";return;}
  drawings.splice(editing,1);saveDrawings();setEditing(null);
  $("hint").textContent=(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）";
  draw();};
@@ -455,13 +486,15 @@ document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  tool=b.dataset.tool;
  document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x===b));
  $("hint").textContent=tool==="hline"?"チャートをタップで水平線":
-  tool==="erase"?"消したい線の近くをタップ":
+  tool==="erase"?"消しゴム中：線にマウスを合わせると色が反転、クリックでその線だけ消えます（🔒は消えません）":
+  tool==="lock"?"ロック中：線にマウスを合わせると色が反転、クリックでロック／解除が切り替わります":
   tool==="range"?"ドラッグでレンジを引く。右側の丸で上下調整（中心は点線）":
   tool==="triangle"?"ドラッグで三角持ち合いを引く。丸で上下辺を調整":
   "チャートをドラッグで線を引く（2点指定）";
  draw();});
-$("clearBtn").onclick=()=>{setEditing(null);drawings=[];saveDrawings();draw();
- $("hint").textContent="全部消しました";};
+$("clearBtn").onclick=()=>{setEditing(null);hoverIndex=null;
+ const locked=drawings.filter(d=>d.locked);drawings=locked;saveDrawings();draw();
+ $("hint").textContent=locked.length?"ロック中の"+locked.length+"本を残して消しました":"全部消しました";};
 // drawings-share-v1: 引いた線だけをモコへ送る（残高・EA設定は送らない）
 $("sendBtn").onclick=async()=>{
  setEditing(null);

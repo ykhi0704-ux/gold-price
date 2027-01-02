@@ -12,10 +12,10 @@
 .wrap{max-width:none;margin:0 auto;padding:4px;position:relative}
 .wrap:fullscreen{background:#111;overflow:auto;padding:10px}
 .wrap.pseudo{position:fixed;inset:0;z-index:50;background:#111;overflow:auto;padding:10px}
-.wrap:fullscreen canvas,.wrap.pseudo canvas{height:calc(100dvh - 152px);min-height:300px}
-@media(min-width:700px){canvas{height:calc(100dvh - 152px)}button{padding:6px 2px}}
+.wrap:fullscreen canvas,.wrap.pseudo canvas{height:calc(100dvh - 218px);min-height:300px}
+@media(min-width:700px){canvas{height:calc(100dvh - 218px)}}
 .row{display:flex;gap:3px;margin-bottom:3px;flex-wrap:wrap}
-button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:6px 2px;font-size:12px;font-weight:700;border-radius:6px;white-space:nowrap;border:1px solid #444;background:#222;color:#eee}
+button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:9px 2px;min-height:42px;font-size:15px;font-weight:800;border-radius:7px;white-space:nowrap;border:1px solid #666;background:#2b2b2b;color:#fff}
 button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
 button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
 button[data-tool="erase"].on{background:#b91c1c;color:#fff;border-color:#fca5a5}
@@ -24,14 +24,14 @@ body.erase-mode #hint{background:#3a1616;color:#fecaca;border-radius:6px;padding
 #sendBtn{background:#145c2b;color:#fff;border-color:#4ade80;flex:1.4}
 #editRow{display:none;align-items:center;background:#2a2118;border:1px solid #ffd75e;border-radius:6px;padding:3px}
 #editRow.show{display:flex}
-#editLabel{flex:1.6;font-size:12px;font-weight:700;color:#ffd75e;padding:0 4px}
+#editLabel{flex:1.6;font-size:14px;font-weight:800;color:#ffd75e;padding:0 4px}
 #doneBtn{background:#ffd75e;color:#111;border-color:#ffd75e}
 #cancelBtn{background:#3a2222;color:#fca5a5;border-color:#7f1d1d}
-#pricebar{position:absolute;top:8px;left:10px;z-index:5;pointer-events:none;background:rgba(17,17,17,.55);border-radius:6px;padding:2px 6px}
-#price{font-size:22px;font-weight:800;color:#ffd75e;line-height:1.1}
-.small{font-size:11px;color:#aaa}
-#hint{min-height:15px;font-size:11px;color:#cde}
-canvas{width:100%;height:calc(100dvh - 152px);min-height:320px;display:block;background:#141416;border-radius:10px;touch-action:none;cursor:crosshair}
+#pricebar{position:absolute;top:8px;left:10px;z-index:5;pointer-events:none;background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:4px 8px;max-width:calc(100% - 84px)}
+#price{font-size:30px;font-weight:900;color:#ffd75e;line-height:1.1}
+.small{font-size:13px;color:#e5e5e5;font-weight:700}
+#hint{min-height:22px;font-size:14px;line-height:1.35;font-weight:700;color:#fff;background:#1d2b3a;border-radius:6px;padding:4px 7px}
+canvas{width:100%;height:calc(100dvh - 218px);min-height:300px;display:block;background:#141416;border-radius:10px;touch-action:none;cursor:crosshair}
 a{color:#9cf}
 </style>
 </head>
@@ -75,7 +75,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v30 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:3px;font-size:13px">analysis-v31 / ローソク足＋25EMA（水色）＋200EMA（橙）</div>
 </div>
 <script>
 "use strict";
@@ -240,7 +240,7 @@ function draw(){
  const i0=Math.max(0,Math.floor(startIdx)-1);
  const i1=Math.min(candles.length-1,Math.ceil(startIdx+effTotalBars())+1);
  const view=candles.slice(i0,i1+1);
- const padR=64,plotW=W-padR,plotH=H-18;
+ const padR=78,plotW=W-padR,plotH=H-22;
  let lo=1e18,hi=-1e18;view.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h);});
  if(!view.length){const last0=candles[candles.length-1];lo=last0.l;hi=last0.h;}
  drawings.concat(preview?[preview]:[]).forEach(d=>drawingPrices(d).forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);}));
@@ -255,12 +255,12 @@ function draw(){
  scale={view,startIdx,i0,step,plotW,plotH,lo,hi,x,y,zoomX,zoomY,effView:effViewBars(),effFuture:effFutureBars(),effTotal:effTotalBars()};
  // 余白は固定で決めない。左右にずらすと現在値より右は自動的に余白になる
  // grid + price labels
- ctx.font="11px sans-serif";ctx.textBaseline="middle";
+ ctx.font="bold 13px sans-serif";ctx.textBaseline="middle";
  for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,yy=y(p);
   ctx.strokeStyle="#2a2a2e";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
-  ctx.fillStyle="#aaa";ctx.fillText(fmt(p),plotW+4,yy);}
+  ctx.fillStyle="#fff";ctx.fillText(fmt(p),plotW+4,yy);}
  // time axis labels
- ctx.fillStyle="#888";ctx.font="10px sans-serif";ctx.textAlign="center";
+ ctx.fillStyle="#ddd";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
  const timeLab=t=>{const d=new Date(t);
   return (tf==="1D"||tf==="1W")?String(d.getFullYear()).slice(2)+"/"+(d.getMonth()+1)+"/"+d.getDate()
    :(d.getMonth()+1)+"/"+d.getDate()+" "+d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});};
@@ -289,12 +289,12 @@ function draw(){
   ctx.setLineDash([4,4]);ctx.beginPath();
   ctx.moveTo(hover.x,0);ctx.lineTo(hover.x,plotH);
   ctx.moveTo(0,hover.y);ctx.lineTo(plotW,hover.y);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle="#ffd75e";ctx.font="12px sans-serif";
+  ctx.fillStyle="#ffd75e";ctx.font="bold 14px sans-serif";
   ctx.fillText(fmt(hover.p),plotW+4,hover.y);ctx.restore();}
  const last=candles[candles.length-1];
  $("price").textContent=fmt(last.c);
- $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(offsets[symbol]>0?"+":"")+offsets[symbol]+"・"+offsetNote+") / "
-  +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本"
+ $("meta").textContent=symbol+" "+tf+" / "
+  +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" / 線"+drawings.length+"本"
   +(Math.abs(viewOffset)>1?" / "+viewRangeText():"")
   +((zoomX!==1||zoomY!==1)?" / 横"+Math.round(zoomX*100)+"%・縦"+Math.round(zoomY*100)+"%":"");
 }
@@ -319,7 +319,7 @@ function drawOne(ctx,d,prev,showHandles,isHover){
   seg(TL,BL,isHover?"rgba(255,87,34,.6)":"rgba(77,208,225,.45)");seg(TR,BR,isHover?"rgba(255,87,34,.6)":"rgba(77,208,225,.45)");
   // center line (dashed)
   seg(ptXY(d.t1,(d.top1+d.bottom1)/2),ptXY(d.t2,(d.top2+d.bottom2)/2),YE,[6,5]);
-  ctx.fillStyle="#cde";ctx.font="11px sans-serif";
+  ctx.fillStyle="#fff";ctx.font="bold 13px sans-serif";
   ctx.fillText("上限 "+fmt(d.top2),Math.max(2,TR.x-86),TR.y-13);
   ctx.fillText("下限 "+fmt(d.bottom2),Math.max(2,BR.x-86),BR.y+13);
   if(showHandles){[TL,TR,BL,BR].forEach(pt=>handleDot(ctx,pt,CY));}
@@ -349,7 +349,7 @@ function drawOne(ctx,d,prev,showHandles,isHover){
    const p=d.p1+(d.p2-d.p1)*r,yy=scale.y(p);
    const main=[0,0.2,0.5,0.7,1,1.2,2].includes(r);
    seg({x:0,y:yy},{x:scale.plotW,y:yy},isHover?(main?"rgba(124,58,237,.95)":"rgba(124,58,237,.45)"):(main?"rgba(255,215,94,.9)":"rgba(255,215,94,.35)"),main?[]:[4,4]);
-   ctx.fillStyle=isHover?(main?"#c4b5fd":"rgba(196,181,253,.7)"):(main?"#ffd75e":"rgba(255,215,94,.65)");ctx.font="11px sans-serif";
+   ctx.fillStyle=isHover?(main?"#c4b5fd":"rgba(196,181,253,.7)"):(main?"#ffd75e":"rgba(255,215,94,.65)");ctx.font="bold 13px sans-serif";
    const pct=(r*100)%1?(r*100).toFixed(1):String(r*100);
    ctx.fillText(pct+"% "+fmt(p),4,yy-7);});
   seg(A,B,isHover?"rgba(124,58,237,.8)":"rgba(255,215,94,.6)");}

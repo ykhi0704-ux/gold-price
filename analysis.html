@@ -2,6 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>実践分析チャート</title>
 <style>
@@ -72,7 +75,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v28 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v29 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -392,13 +395,20 @@ function findHandle(px,py,onlyIndex){
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
  return best;}
-const ADJUST_SENSITIVITY=1/72; // 調整中のつまみは価格方向はドラッグ量の1/72だけ動く（微調整用、v27の1/36からさらに半分。全描画共通）
-const ADJUST_TIME_SENSITIVITY=1/12; // 時間方向は未来エリアまで届くよう価格より速いが、v27の1/6から半分の1/12に落とした
-function applyAdjust(cur){
+const ADJUST_SENSITIVITY=1/288; // 調整中のつまみは価格方向はドラッグ量の1/288だけ動く（微調整用、v28の1/72から1/4に大幅減速。全描画共通）
+const ADJUST_TIME_SENSITIVITY=1/48; // 時間方向は未来エリアまで届くよう価格より速いが、v28の1/12から1/4の1/48に大幅減速
+function applyAdjust(cur,px,py){
  const d=drawings[adjust.i];if(!d||!cur||!adjust.orig||!adjust.startPt)return;
  const o=adjust.orig;
- const dt=(cur.t-adjust.startPt.t)*ADJUST_TIME_SENSITIVITY;
- const dp=(cur.p-adjust.startPt.p)*ADJUST_SENSITIVITY;
+ // 調整開始時の価格軸で固定して計算する。線の価格が表示範囲(lo/hi)に含まれるため、
+ // 動かすたびに軸が再計算されると同じ指位置でも価格差が膨らんで速く感じるのを防ぐ
+ let curT=cur.t,curP=cur.p;
+ if(adjust.startScale&&px!==undefined&&py!==undefined){
+  const ss=adjust.startScale;
+  curP=ss.lo+(ss.plotH-py)/Math.max(1,ss.plotH)*(ss.hi-ss.lo);
+  curT=fracToTime(ss.startIdx+(px-ss.step/2)/Math.max(1,ss.step));}
+ const dt=(curT-adjust.startPt.t)*ADJUST_TIME_SENSITIVITY;
+ const dp=(curP-adjust.startPt.p)*ADJUST_SENSITIVITY;
  const gap=scale?(scale.hi-scale.lo)*0.005:0.01;
  if(d.type==="hline"){d.p1=o.p1+dp;d.p2=o.p2+dp;}
  else if(d.type==="trend"||d.type==="fib"){
@@ -435,6 +445,7 @@ function applyAdjust(cur){
 function beginAdjust(found,startPt){
  if(!found)return null;
  found.startPt=startPt;
+ if(scale)found.startScale={lo:scale.lo,hi:scale.hi,plotH:scale.plotH,step:scale.step,startIdx:scale.startIdx};
  found.orig=JSON.parse(JSON.stringify(drawings[found.i]));
  return found;}
 
@@ -552,7 +563,7 @@ cv.addEventListener("pointermove",e=>{
    draw();}
   return;}
  if(!cur)return;
- if(adjust){cv.style.cursor="grabbing";applyAdjust(cur);draw();return;}
+ if(adjust){cv.style.cursor="grabbing";applyAdjust(cur,px,py);draw();return;}
  if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){

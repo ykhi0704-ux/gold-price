@@ -65,14 +65,14 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v10 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v11 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。調整中はマウスホイールでも線を上下に微調整できます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, editing=null;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, editing=null, wheelAccum=0;
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
 function setEditing(i){
@@ -80,7 +80,8 @@ function setEditing(i){
  const row=$("editRow");
  if(editing===null){row.classList.remove("show");return;}
  const d=drawings[editing];if(!d){editing=null;row.classList.remove("show");return;}
- $("editLabel").textContent="調整中："+(TOOL_NAMES[d.type]||d.type)+"（丸をドラッグで微調整・ゆっくり動きます）";
+ wheelAccum=0;
+ $("editLabel").textContent="調整中："+(TOOL_NAMES[d.type]||d.type)+"（丸ドラッグ／ホイールで上下微調整）";
  row.classList.add("show");}
 function finishEditing(msg){
  if(editing===null)return;
@@ -387,6 +388,25 @@ function endPointer(e){
 cv.addEventListener("pointerup",endPointer);
 cv.addEventListener("pointercancel",endPointer);
 cv.addEventListener("pointerleave",()=>{if(hover){hover=null;draw();}});
+const WHEEL_STEP={GOLD:0.1,BTC:10}; // ホイール1ノッチの価格移動（Gold 0.1ドル／BTC 10ドル）
+cv.addEventListener("wheel",e=>{
+ if(editing===null||!drawings[editing])return; // 調整中でなければ従来どおり（ページスクロール等を邪魔しない）
+ e.preventDefault(); // チャート上ではページがスクロールしないようにする
+ const unit=e.deltaMode===1?3:e.deltaMode===2?1:100; // ノッチ換算（行/ページ/ピクセル）
+ wheelAccum+=-e.deltaY/unit; // 上回しで価格が上、下回しで下
+ let notches=Math.trunc(wheelAccum);
+ if(!notches)return;
+ wheelAccum-=notches;
+ notches=Math.max(-10,Math.min(10,notches)); // 一気に飛ばないよう1回あたり上限10ノッチ
+ const delta=notches*WHEEL_STEP[symbol];
+ shiftDrawing(drawings[editing],delta); // 線全体を上下にちょこっと動かす
+ if(adjust&&adjust.i===editing&&adjust.orig)shiftDrawing(adjust.orig,delta);
+ saveDrawings();draw();
+ const d=drawings[editing];
+ const p=d.type==="range"?d.top2:d.type==="triangle"?d.top.p2:d.p1;
+ $("hint").textContent=(TOOL_NAMES[d.type]||"線")+"をホイール微調整中："+fmt(p)
+  +"（上回しで上・下回しで下、終わったら「✓ 完了」）";
+},{passive:false});
 function eraseNear(px,py){
  let best=-1,bestD=28;
  const segDist=(a,b)=>{const vx=b.x-a.x,vy=b.y-a.y;

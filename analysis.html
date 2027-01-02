@@ -75,7 +75,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
-<div class="small" style="text-align:center;padding:3px;font-size:13px">analysis-v31 / ローソク足＋25EMA（水色）＋200EMA（橙）</div>
+<div class="small" style="text-align:center;padding:3px;font-size:13px">analysis-v32 / ローソク足＋25EMA（水色）＋200EMA（橙）</div>
 </div>
 <script>
 "use strict";
@@ -84,7 +84,7 @@ const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
 let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, lastHoverIndex=null, lastHoverAt=0, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null, viewOffset=0, panDrag=null, loadedKey="";
 let zoomX=1, zoomY=1; // ピンチ拡大率（1=等倍、>1で拡大、<1で縮小）。横=時間軸の本数、縦=価格範囲
-const ZOOM_MIN=0.25, ZOOM_MAX=4;
+const ZOOM_MIN=0.1, ZOOM_MAX=16; // ピンチは繰り返すと最大16倍まで拡大できる（4倍では15分足で大きくできず読めなかった）
 let activePointers=new Map(), pinch=null, pinchSuppress=false, eraseSnapshot=null, frozenAxis=null; // 描画ドラッグ中は価格軸を固定し、軸の再計算で線が飛ぶのを防ぐ
 const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
@@ -243,7 +243,9 @@ function draw(){
  const padR=78,plotW=W-padR,plotH=H-22;
  let lo=1e18,hi=-1e18;view.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h);});
  if(!view.length){const last0=candles[candles.length-1];lo=last0.l;hi=last0.h;}
- drawings.concat(preview?[preview]:[]).forEach(d=>drawingPrices(d).forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);}));
+ // 価格軸はローソク足だけで決める。描画線（フィボナッチの端点・水準など）を軸に入れると、
+ // 遠い端点があるだけで軸が何百ドルも広がり、ローソク足が潰れて読めなくなる。
+ // 水準が画面外に出てもよい（価格バードラッグやピンチ縮小で見られる）。
  const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
  // ピンチ縦ズーム：中心を保ったまま価格範囲を広げる（縮小）／狭める（拡大）
  const priceCenter=(lo+hi)/2, priceRange=(hi-lo)/zoomY;
@@ -347,6 +349,7 @@ function drawOne(ctx,d,prev,showHandles,isHover){
  else if(d.type==="fib"){
   FIB_LEVELS.forEach(r=>{
    const p=d.p1+(d.p2-d.p1)*r,yy=scale.y(p);
+   if(yy<-4||yy>scale.plotH+4)return; // 画面外の水準は線もラベルも出さない（端でラベルが重なって読めなくなるのを防ぐ）
    const main=[0,0.2,0.5,0.7,1,1.2,2].includes(r);
    seg({x:0,y:yy},{x:scale.plotW,y:yy},isHover?(main?"rgba(124,58,237,.95)":"rgba(124,58,237,.45)"):(main?"rgba(255,215,94,.9)":"rgba(255,215,94,.35)"),main?[]:[4,4]);
    ctx.fillStyle=isHover?(main?"#c4b5fd":"rgba(196,181,253,.7)"):(main?"#ffd75e":"rgba(255,215,94,.65)");ctx.font="bold 13px sans-serif";

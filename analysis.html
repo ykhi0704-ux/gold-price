@@ -82,7 +82,7 @@ a{color:#9cf}
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null, viewOffset=0, panDrag=null, loadedKey="";
+let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, lastHoverIndex=null, lastHoverAt=0, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null, viewOffset=0, panDrag=null, loadedKey="";
 let zoomX=1, zoomY=1; // ピンチ拡大率（1=等倍、>1で拡大、<1で縮小）。横=時間軸の本数、縦=価格範囲
 const ZOOM_MIN=0.25, ZOOM_MAX=4;
 let activePointers=new Map(), pinch=null, pinchSuppress=false, eraseSnapshot=null, frozenAxis=null; // 描画ドラッグ中は価格軸を固定し、軸の再計算で線が飛ぶのを防ぐ
@@ -140,7 +140,7 @@ function loadDrawings(){try{drawings=JSON.parse(localStorage.getItem("analysisDr
  localStorage.setItem(basisKey,String(offsets[symbol]));
  if(delta)saveDrawings();
 }catch(e){drawings=[];}}
-function saveDrawings(){try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
+function saveDrawings(){lastHoverIndex=null;try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
 function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
  for(const v of vals){prev=prev===null?v:v*k+prev*(1-k);out.push(prev);}return out;}
 async function fetchPage(sym,tf_,after,limit){
@@ -559,7 +559,7 @@ cv.addEventListener("pointermove",e=>{
   if(e.pointerType==="mouse"||e.pointerType==="pen"){
    hover=cur?{x:px,y:py,p:cur.p}:null;
    const ni=nearestDrawing(px,py,HOVER_DIST);
-   hoverIndex=ni>=0?ni:null; // 当たった線は色が反転する
+   hoverIndex=ni>=0?ni:null;if(ni>=0){lastHoverIndex=ni;lastHoverAt=Date.now();} // 当たった線は色が反転する。ボタンへマウスを移す間（10秒）だけ覚えておく
    const h=editing!==null?findHandle(px,py,editing):findHandle(px,py);
    cv.style.cursor=(scale&&px>=scale.plotW)?"ns-resize":h?"grab":(hoverIndex!==null&&(tool==="erase"||tool==="lock"))?"pointer":"crosshair";
    draw();}
@@ -615,7 +615,7 @@ cv.addEventListener("pointercancel",e=>{
  if(pinch){if(activePointers.size<2){pinch=null;pinchSuppress=activePointers.size>0;}return;}
  if(pinchSuppress){if(activePointers.size===0)pinchSuppress=false;return;}
  panDrag=null;axisDrag=null;preview=null;dragStart=null;adjust=null;consumed=false;eraseSnapshot=null;frozenAxis=null;draw();});
-cv.addEventListener("pointerleave",()=>{if(hover||hoverIndex!==null){hover=null;hoverIndex=null;draw();}});
+cv.addEventListener("pointerleave",()=>{if(hover||hoverIndex!==null){hover=null;hoverIndex=null;draw();}}); // lastHoverIndexは消さない（消しゴムボタンを押したら反転していた線を消すため）
 cv.addEventListener("wheel",e=>{
  e.preventDefault(); // チャート上ではページがスクロールしないようにする
  if(!scale)return;
@@ -715,8 +715,18 @@ $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf
  fetchCandles(true);});
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setEditing(null); // ツールを替えたら調整は完了扱い
+ const target=tool===b.dataset.tool?null:b.dataset.tool;
+ // マウスで色が反転している線がある状態で消しゴムボタンを押したら、その線を消す
+ const idx=hoverIndex!==null?hoverIndex:(Date.now()-lastHoverAt<10000?lastHoverIndex:null);
+ if(target==="erase"&&idx!==null&&drawings[idx]){
+  const d=drawings[idx],name=TOOL_NAMES[d.type]||"線";
+  hoverIndex=null;lastHoverIndex=null;
+  if(d.locked){setTool("erase","🔒 ロック中の"+name+"なので消せません（ロックボタンで解除してください）");return;}
+  drawings.splice(idx,1);saveDrawings();
+  setTool("erase","🧽 反転していた"+name+"を消しました（残り"+drawings.length+"本）。続けて消すには線にマウスを合わせてクリック、もう一回押すと解除");
+  return;}
  // 同じボタンをもう一回押したら選択解除（チャートを触っても線が出てこない）
- setTool(tool===b.dataset.tool?null:b.dataset.tool);});
+ setTool(target);});
 $("pastBtn").onclick=()=>{viewOffset=clampViewOffset(viewOffset+35);draw();
  $("hint").textContent="昔へずらしました："+viewRangeText()+"（左右ドラッグでも動かせます）";};
 $("latestBtn").onclick=()=>{viewOffset=0;zoomX=1;zoomY=1;pricePan=0;draw();

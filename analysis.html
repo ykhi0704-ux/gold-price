@@ -72,7 +72,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v26 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v27 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -392,8 +392,8 @@ function findHandle(px,py,onlyIndex){
    const dd=Math.hypot(px-h.pt.x,py-h.pt.y);
    if(dd<bestD){bestD=dd;best={i:i,part:h.part};}});});
  return best;}
-const ADJUST_SENSITIVITY=1/18; // 調整中のつまみは価格方向はドラッグ量の1/18だけ動く（微調整用、v9の1/9からさらに半分）
-const ADJUST_TIME_SENSITIVITY=1/3; // 時間方向は未来エリアまで届くよう1/3（価格の微調整感度は変えない）
+const ADJUST_SENSITIVITY=1/36; // 調整中のつまみは価格方向はドラッグ量の1/36だけ動く（微調整用、v26の1/18からさらに半分。全描画共通）
+const ADJUST_TIME_SENSITIVITY=1/6; // 時間方向は未来エリアまで届くよう価格より速いが、v26の1/3から半分の1/6に落とした
 function applyAdjust(cur){
  const d=drawings[adjust.i];if(!d||!cur||!adjust.orig||!adjust.startPt)return;
  const o=adjust.orig;

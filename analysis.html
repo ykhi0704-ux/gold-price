@@ -70,7 +70,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v23 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。現在値より右の薄い未来エリアにも線を引けます。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v24 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。現在値より右の薄い未来エリアにも線を引けます。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -267,7 +267,6 @@ function drawOne(ctx,d,prev,showHandles,isHover){
   ctx.fillText("上限 "+fmt(d.top2),Math.max(2,TR.x-86),TR.y-13);
   ctx.fillText("下限 "+fmt(d.bottom2),Math.max(2,BR.x-86),BR.y+13);
   if(showHandles){[TL,TR,BL,BR].forEach(pt=>handleDot(ctx,pt,CY));}
-  if(d.locked)lockMark(ctx,(TL.x+BR.x)/2,TL.y-14);
   ctx.restore();return;}
  if(d.type==="triangle"){
   const T1=ptXY(d.top.t1,d.top.p1),T2=ptXY(d.top.t2,d.top.p2);
@@ -280,7 +279,6 @@ function drawOne(ctx,d,prev,showHandles,isHover){
   seg(ptXY(d.top.t1,(d.top.p1+d.bottom.p1)/2),ptXY(d.top.t2,(d.top.p2+d.bottom.p2)/2),
    isHover?"rgba(124,58,237,.9)":"rgba(255,215,94,.8)",[6,5]);
   if(showHandles){[T1,T2,B1,B2].forEach(pt=>handleDot(ctx,pt,isHover?"#ffd75e":"#7c3aed"));}
-  if(d.locked)lockMark(ctx,(T1.x+T2.x)/2,T1.y-14);
   ctx.restore();return;}
  const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B){ctx.restore();return;}
  if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},YE);}
@@ -303,11 +301,8 @@ function drawOne(ctx,d,prev,showHandles,isHover){
   if(d.type==="hline")handleDot(ctx,{x:scale.plotW/2,y:A.y},YE);
   else{const col=d.type==="fib"?YE:CY;
    handleDot(ctx,A,col);handleDot(ctx,B,col);}}
- if(d.locked)lockMark(ctx,d.type==="hline"?scale.plotW/2:(A.x+B.x)/2,(d.type==="hline"?A.y:(A.y+B.y)/2)-14);
  ctx.restore();
 }
-function lockMark(ctx,x,y){ctx.save();ctx.font="14px sans-serif";ctx.textAlign="center";
- ctx.fillText("🔒",Math.max(10,Math.min(scale?scale.plotW-10:x,x)),y);ctx.restore();}
 function xyToPt(px,py){if(!scale)return null;const v=scale.view;
  // 現在値より右の未来エリアまで置ける（右端は未来60本分まで。価格バーの手前で止める）
  const maxBars=(v.length-1)+FUTURE_BARS;

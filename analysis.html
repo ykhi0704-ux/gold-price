@@ -15,6 +15,9 @@
 button{flex:1;min-width:52px;padding:12px 4px;font-size:16px;font-weight:700;border-radius:10px;border:1px solid #444;background:#222;color:#eee}
 button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
 button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
+button[data-tool="erase"].on{background:#b91c1c;color:#fff;border-color:#fca5a5}
+body.erase-mode canvas{outline:3px solid #ef5350;outline-offset:-3px}
+body.erase-mode #hint{background:#3a1616;color:#fecaca;border-radius:8px;padding:6px 8px;font-weight:700}
 #sendBtn{background:#145c2b;color:#fff;border-color:#4ade80;flex:1.4}
 #editRow{display:none;align-items:center;background:#2a2118;border:1px solid #ffd75e;border-radius:10px;padding:6px}
 #editRow.show{display:flex}
@@ -55,7 +58,7 @@ a{color:#9cf}
 <div class="row">
 <button data-tool="range" class="tool" type="button">レンジ</button>
 <button data-tool="triangle" class="tool" type="button">三角持ち合い</button>
-<button data-tool="erase" class="tool" type="button">消しゴム</button>
+<button data-tool="erase" class="tool" type="button">🧽 消しゴム</button>
 <button data-tool="lock" class="tool" type="button">🔒 ロック</button>
 </div>
 <div class="row">
@@ -68,14 +71,15 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v17 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v18 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0;
+let symbol="GOLD", tf="15m", tool="trend", candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false;
+const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
 function setEditing(i){
@@ -348,10 +352,20 @@ function beginAdjust(found,startPt){
  found.startPt=startPt;
  found.orig=JSON.parse(JSON.stringify(drawings[found.i]));
  return found;}
-cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("contextmenu",e=>{e.preventDefault();
+ // 右クリックでもホバー反転した線を消せる（消しゴムモードに入らなくてもよい）
+ const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ eraseAt(px,py);draw();});
 cv.addEventListener("pointerdown",e=>{
+ const r0=cv.getBoundingClientRect(),px0=e.clientX-r0.left,py0=e.clientY-r0.top;
+ if(e.pointerType==="mouse"&&e.button===2)return; // 右クリック消去はcontextmenuで1回だけ
  if(e.pointerType==="mouse"&&e.button!==0)return;
- cv.setPointerCapture(e.pointerId);hover=null;if(tool!=="erase"&&tool!=="lock")hoverIndex=null;
+ consumed=false;
+ if(tool==="erase"||tool==="lock")setEditing(null); // 調整中でも消しゴム／ロックを優先する
+ if(tool==="erase"){ // 押した瞬間に消す（pointerupの座標ずれ・吸われに影響されない）
+  downXY={x:px0,y:py0};dragStart=null;adjust=null;consumed=true;
+  eraseAt(px0,py0);draw();return;}
+ cv.setPointerCapture(e.pointerId);hover=null;
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
  if(editing!==null){
   // 調整中: この線の丸だけ掴める。チャートを触っても新しい線は増えない
@@ -370,7 +384,7 @@ cv.addEventListener("pointermove",e=>{
  if(!dragStart){ // hover (mouse / pen): crosshair + cursor over handles
   if(e.pointerType==="mouse"||e.pointerType==="pen"){
    hover=cur?{x:px,y:py,p:cur.p}:null;
-   const ni=nearestDrawing(px,py,14);
+   const ni=nearestDrawing(px,py,HOVER_DIST);
    hoverIndex=ni>=0?ni:null; // 当たった線は色が反転する
    const h=editing!==null?findHandle(px,py,editing):findHandle(px,py);
    cv.style.cursor=h?"grab":(hoverIndex!==null&&(tool==="erase"||tool==="lock"))?"pointer":"crosshair";
@@ -381,6 +395,7 @@ cv.addEventListener("pointermove",e=>{
  if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){
+ if(consumed){consumed=false;preview=null;dragStart=null;adjust=null;draw();return;}
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cur=xyToPt(px,py);
  if(adjust){saveDrawings();
   const d=drawings[adjust.i];
@@ -392,6 +407,9 @@ function endPointer(e){
   else if(tool==="hline"){drawings.push({type:"hline",t1:cur.t,p1:cur.p,t2:cur.t,p2:cur.p});saveDrawings();
    setEditing(drawings.length-1);
    $("hint").textContent="水平線を引きました。丸を上下ドラッグで微調整、終わったら「✓ 完了」";}
+  else if(Math.hypot(px-downXY.x,py-downXY.y)<=8&&nearestDrawing(px,py,HOVER_DIST)>=0){
+   // 反転した線を通常モードでクリックしただけでは消えないので、消し方をその場で出す
+   $("hint").textContent="この線を消すには「🧽 消しゴム」を押してから線をクリック、または線の上で右クリックしてください";}
   else if(Math.hypot(px-downXY.x,py-downXY.y)>8){
    const shape=makeShape(dragStart,cur);
    if(validDrawing(shape)){drawings.push(shape);saveDrawings();
@@ -447,17 +465,24 @@ function nearestDrawing(px,py,maxD){
  drawings.forEach((d,i)=>{const dd=drawingDist(d,px,py);
   if(dd<bestD){bestD=dd;best=i;}});
  return best;}
-function eraseNear(px,py){
- const best=nearestDrawing(px,py,28);
+function eraseAt(px,py){
+ // ホバーで色が反転している線を最優先で消す（反転判定と消去判定を一致させる）。
+ // 反転していない場合は36px以内のいちばん近い線を消す。
+ let best=-1;
+ if(hoverIndex!==null&&drawings[hoverIndex]&&drawingDist(drawings[hoverIndex],px,py)<=ERASE_DIST)best=hoverIndex;
+ else best=nearestDrawing(px,py,ERASE_DIST);
  if(best>=0){
   if(drawings[best].locked){
    $("hint").textContent="🔒 ロック中の線なので消せません（ロックボタンで解除してください）";return;}
+  const name=TOOL_NAMES[drawings[best].type]||"線";
   drawings.splice(best,1);saveDrawings();hoverIndex=null;
-  $("hint").textContent="1本消しました（残り"+drawings.length+"本）";}
+  if(editing!==null){if(editing===best)setEditing(null);else if(editing>best)editing--;}
+  $("hint").textContent=name+"を1本消しました（残り"+drawings.length+"本）";}
  else $("hint").textContent="消したい線にマウスを合わせて（色が反転します）クリックしてください";
 }
+function eraseNear(px,py){eraseAt(px,py);}
 function lockNear(px,py){
- const best=nearestDrawing(px,py,28);
+ const best=(hoverIndex!==null&&drawings[hoverIndex]&&drawingDist(drawings[hoverIndex],px,py)<=ERASE_DIST)?hoverIndex:nearestDrawing(px,py,ERASE_DIST);
  if(best>=0){const d=drawings[best];d.locked=!d.locked;saveDrawings();
   $("hint").textContent=d.locked
    ?"🔒 "+(TOOL_NAMES[d.type]||"線")+"をロックしました（消しゴムでも消えず、丸でも動かせません）"
@@ -484,9 +509,10 @@ $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setEditing(null); // ツールを替えたら調整は完了扱い
  tool=b.dataset.tool;
+ document.body.classList.toggle("erase-mode",tool==="erase");
  document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x===b));
  $("hint").textContent=tool==="hline"?"チャートをタップで水平線":
-  tool==="erase"?"消しゴム中：線にマウスを合わせると色が反転、クリックでその線だけ消えます（🔒は消えません）":
+  tool==="erase"?"🧽 消しゴム中（赤い枠）：色が反転した線をクリックするとその線だけ消えます（🔒は消えません）":
   tool==="lock"?"ロック中：線にマウスを合わせると色が反転、クリックでロック／解除が切り替わります":
   tool==="range"?"ドラッグでレンジを引く。右側の丸で上下調整（中心は点線）":
   tool==="triangle"?"ドラッグで三角持ち合いを引く。丸で上下辺を調整":

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>実践分析チャート</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -72,7 +72,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v25 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v26 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。iPadでは二本指を寄せると縮小、離すと拡大できます（横に寄せると横、縦に寄せると縦が縮みます。「最新 ▶」で等倍に戻ります）。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -80,6 +80,9 @@ const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
 let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null, viewOffset=0, panDrag=null, loadedKey="";
+let zoomX=1, zoomY=1; // ピンチ拡大率（1=等倍、>1で拡大、<1で縮小）。横=時間軸の本数、縦=価格範囲
+const ZOOM_MIN=0.25, ZOOM_MAX=4;
+let activePointers=new Map(), pinch=null, pinchSuppress=false, eraseSnapshot=null;
 const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const VIEW_BARS=70; // 表示するローソク足の本数
@@ -170,9 +173,12 @@ async function fetchCandles(full){
   applyOffset();draw();
  }catch(e){$("meta").textContent="取得に失敗しました（通信確認）";}
 }
+function effViewBars(){return VIEW_BARS/zoomX;}
+function effFutureBars(){return FUTURE_BARS/zoomX;}
+function effTotalBars(){return (VIEW_BARS+FUTURE_BARS)/zoomX;}
 function clampViewOffset(v){
- const maxOff=Math.max(0,candles.length-VIEW_BARS); // いちばん古い足まで
- return Math.max(-90,Math.min(maxOff,v));} // 右へも自由にずらせる（右側は自動的に余白）
+ const maxOff=Math.max(0,candles.length-effViewBars()); // いちばん古い足まで
+ return Math.max(-Math.max(90,effTotalBars()),Math.min(maxOff,v));} // 右へも自由にずらせる（右側は自動的に余白）
 function fracToTime(f){
  if(!candles.length)return 0;
  const last=candles[candles.length-1],li=candles.length-1,ms=TF_MS[tf]||900000;
@@ -191,7 +197,7 @@ function timeToFrac(t){
  return loI+(t-candles[loI].t)/span;}
 function viewRangeText(){
  if(!scale)return "";
- const d=new Date(fracToTime(scale.startIdx+VIEW_BARS/2));
+ const d=new Date(fracToTime(scale.startIdx+effViewBars()/2));
  return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日ごろを表示中";}
 function applyOffset(){const off=offsets[symbol];
  candles=rawCandles.map(c=>({t:c.t,o:c.o+off,h:c.h+off,l:c.l+off,c:c.c+off}));}
@@ -227,19 +233,22 @@ function draw(){
  ctx.clearRect(0,0,W,H);
  if(!candles.length)return;
  viewOffset=clampViewOffset(viewOffset);
- const startIdx=candles.length-VIEW_BARS-viewOffset; // 左右ドラッグでずらす表示位置（本数単位）
+ const startIdx=candles.length-effViewBars()-viewOffset; // 左右ドラッグでずらす表示位置（本数単位）
  const i0=Math.max(0,Math.floor(startIdx)-1);
- const i1=Math.min(candles.length-1,Math.ceil(startIdx+VIEW_BARS+FUTURE_BARS)+1);
+ const i1=Math.min(candles.length-1,Math.ceil(startIdx+effTotalBars())+1);
  const view=candles.slice(i0,i1+1);
  const padR=64,plotW=W-padR,plotH=H-18;
  let lo=1e18,hi=-1e18;view.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h);});
  if(!view.length){const last0=candles[candles.length-1];lo=last0.l;hi=last0.h;}
  drawings.concat(preview?[preview]:[]).forEach(d=>drawingPrices(d).forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);}));
  const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
+ // ピンチ縦ズーム：中心を保ったまま価格範囲を広げる（縮小）／狭める（拡大）
+ const priceCenter=(lo+hi)/2, priceRange=(hi-lo)/zoomY;
+ lo=priceCenter-priceRange/2;hi=priceCenter+priceRange/2;
  lo+=pricePan;hi+=pricePan; // ホイールで右側の価格軸（表示範囲）を上下にずらす
- const step=plotW/(VIEW_BARS+FUTURE_BARS);
+ const step=plotW/effTotalBars();
  const x=i=>step/2+(i-startIdx)*step, y=p=>plotH-(p-lo)/(hi-lo)*plotH; // iは全データ中の足番号
- scale={view,startIdx,i0,step,plotW,plotH,lo,hi,x,y};
+ scale={view,startIdx,i0,step,plotW,plotH,lo,hi,x,y,zoomX,zoomY,effView:effViewBars(),effFuture:effFutureBars(),effTotal:effTotalBars()};
  // 余白は固定で決めない。左右にずらすと現在値より右は自動的に余白になる
  // grid + price labels
  ctx.font="11px sans-serif";ctx.textBaseline="middle";
@@ -251,7 +260,8 @@ function draw(){
  const timeLab=t=>{const d=new Date(t);
   return (tf==="1D"||tf==="1W")?String(d.getFullYear()).slice(2)+"/"+(d.getMonth()+1)+"/"+d.getDate()
    :(d.getMonth()+1)+"/"+d.getDate()+" "+d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});};
- for(let s=0;s<=VIEW_BARS+FUTURE_BARS;s+=15){
+ const labelEvery=effTotalBars()>260?60:effTotalBars()>130?30:effTotalBars()>65?15:effTotalBars()>32?8:4;
+ for(let s=0;s<=effTotalBars();s+=labelEvery){
   const xx=step/2+s*step;
   if(xx>plotW-18)break;
   ctx.fillText(timeLab(fracToTime(startIdx+s)),Math.max(24,xx),H-8);}
@@ -281,7 +291,8 @@ function draw(){
  $("price").textContent=fmt(last.c);
  $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(offsets[symbol]>0?"+":"")+offsets[symbol]+"・"+offsetNote+") / "
   +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本"
-  +(Math.abs(viewOffset)>1?" / "+viewRangeText():"");
+  +(Math.abs(viewOffset)>1?" / "+viewRangeText():"")
+  +((zoomX!==1||zoomY!==1)?" / 横"+Math.round(zoomX*100)+"%・縦"+Math.round(zoomY*100)+"%":"");
 }
 function ptXY(t,p){if(!scale)return null;
  // 線は時刻・価格で保持し、足番号へ換算して描くので左右にずらしても位置が壊れない
@@ -426,6 +437,48 @@ function beginAdjust(found,startPt){
  found.startPt=startPt;
  found.orig=JSON.parse(JSON.stringify(drawings[found.i]));
  return found;}
+
+function clampZoom(v){return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,v));}
+function startPinch(){
+ // 二本指になったら、進行中の一本指操作は全部取り消してピンチを優先する
+ if(adjust&&adjust.orig&&drawings[adjust.i])drawings[adjust.i]=JSON.parse(JSON.stringify(adjust.orig));
+ if(panDrag)viewOffset=panDrag.offset;
+ if(axisDrag)pricePan=axisDrag.pan;
+ if(eraseSnapshot){drawings=eraseSnapshot;eraseSnapshot=null;saveDrawings();}
+ panDrag=null;axisDrag=null;dragStart=null;adjust=null;preview=null;hover=null;hoverIndex=null;consumed=false;
+ if(!scale||activePointers.size<2){pinch=null;pinchSuppress=true;return;}
+ const pts=Array.from(activePointers.values());
+ const cx=(pts[0].x+pts[1].x)/2, cy=(pts[0].y+pts[1].y)/2;
+ pinch={
+  startDistX:Math.abs(pts[0].x-pts[1].x), startDistY:Math.abs(pts[0].y-pts[1].y),
+  startZoomX:zoomX, startZoomY:zoomY,
+  anchorFrac:scale.startIdx+(Math.min(cx,scale.plotW)-scale.step/2)/Math.max(1,scale.step),
+  anchorPrice:scale.lo+(scale.plotH-cy)/Math.max(1,scale.plotH)*(scale.hi-scale.lo),
+  baseCenter:(scale.lo+scale.hi)/2-pricePan, effRangeStart:scale.hi-scale.lo,
+  plotW:scale.plotW, plotH:scale.plotH};
+ cv.style.cursor="grabbing";
+ $("hint").textContent="二本指で縮小・拡大中です（寄せると縮小、離すと拡大）";
+ draw();}
+function updatePinch(){
+ if(!pinch||activePointers.size<2)return;
+ const pts=Array.from(activePointers.values());
+ const distX=Math.abs(pts[0].x-pts[1].x), distY=Math.abs(pts[0].y-pts[1].y);
+ const cx=(pts[0].x+pts[1].x)/2, cy=(pts[0].y+pts[1].y)/2;
+ // 指の寄せ方に応じて効かせる：横に寄せたら横、縦に寄せたら縦。間隔が小さい方向は誤差が大きいので効かせない
+ const ratioX=pinch.startDistX>=40?distX/pinch.startDistX:1;
+ const ratioY=pinch.startDistY>=40?distY/pinch.startDistY:1;
+ zoomX=clampZoom(pinch.startZoomX*ratioX);
+ zoomY=clampZoom(pinch.startZoomY*ratioY);
+ // ピンチ中心の下にある足・価格が中心に残るよう位置を合わせる（中心を動かせばその分ずれる）
+ const stepNew=pinch.plotW/effTotalBars();
+ const startIdxDesired=pinch.anchorFrac-(Math.min(cx,pinch.plotW)-stepNew/2)/Math.max(1,stepNew);
+ viewOffset=clampViewOffset(candles.length-effViewBars()-startIdxDesired);
+ const rangeNew=pinch.effRangeStart*pinch.startZoomY/zoomY;
+ const loDesired=pinch.anchorPrice-(pinch.plotH-cy)/Math.max(1,pinch.plotH)*rangeNew;
+ pricePan=loDesired-(pinch.baseCenter-rangeNew/2);
+ draw();
+ $("hint").textContent="二本指で縮小・拡大中：横"+Math.round(zoomX*100)+"%・縦"+Math.round(zoomY*100)
+  +"%（寄せると縮小、離すと拡大。「最新 ▶」で等倍）";}
 cv.addEventListener("contextmenu",e=>{e.preventDefault();
  // 右クリックでもホバー反転した線を消せる（消しゴムモードに入らなくてもよい）
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
@@ -434,6 +487,11 @@ cv.addEventListener("pointerdown",e=>{
  const r0=cv.getBoundingClientRect(),px0=e.clientX-r0.left,py0=e.clientY-r0.top;
  if(e.pointerType==="mouse"&&e.button===2)return; // 右クリック消去はcontextmenuで1回だけ
  if(e.pointerType==="mouse"&&e.button!==0)return;
+ e.preventDefault(); // ページ自体の拡大縮小・スクロールに吸われない
+ activePointers.set(e.pointerId,{x:px0,y:py0});
+ try{cv.setPointerCapture(e.pointerId);}catch(err){}
+ if(activePointers.size>=2){startPinch();return;}
+ if(pinchSuppress)return;
  consumed=false;
  if(scale&&px0>=scale.plotW){ // 右側の価格バーを掴んだら価格軸ドラッグ（線は増えない・調整にもならない）
   e.preventDefault(); // iPadのタッチでもページスクロールに吸われない（canvasはtouch-action:none）
@@ -445,6 +503,7 @@ cv.addEventListener("pointerdown",e=>{
  if(tool==="erase"||tool==="lock")setEditing(null); // 調整中でも消しゴム／ロックを優先する
  if(tool==="erase"){ // 押した瞬間に消す（pointerupの座標ずれ・吸われに影響されない）
   downXY={x:px0,y:py0};dragStart=null;adjust=null;consumed=true;
+  eraseSnapshot=JSON.parse(JSON.stringify(drawings)); // 直後に二本指ピンチになったら消去を取り消す
   eraseAt(px0,py0);draw();return;}
  cv.setPointerCapture(e.pointerId);hover=null;
  const r=cv.getBoundingClientRect();downXY={x:e.clientX-r.left,y:e.clientY-r.top};
@@ -468,6 +527,9 @@ cv.addEventListener("pointerdown",e=>{
  });
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:px,y:py});
+ if(pinch){e.preventDefault();updatePinch();return;}
+ if(pinchSuppress)return;
  const cur=xyToPt(px,py);
  if(panDrag){e.preventDefault();
   const dx=px-panDrag.x;
@@ -494,6 +556,15 @@ cv.addEventListener("pointermove",e=>{
  if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){
+ activePointers.delete(e.pointerId);
+ if(pinch){
+  if(activePointers.size<2){pinch=null;pinchSuppress=activePointers.size>0;
+   cv.style.cursor="crosshair";draw();
+   $("hint").textContent="横"+Math.round(zoomX*100)+"%・縦"+Math.round(zoomY*100)
+    +"%にしました（「最新 ▶」で等倍・最新に戻ります）";}
+  return;}
+ if(pinchSuppress){if(activePointers.size===0)pinchSuppress=false;return;}
+ eraseSnapshot=null;
  if(panDrag){const moved=panDrag.moved;panDrag=null;cv.style.cursor="crosshair";draw();
   if(moved)$("hint").textContent="左右にずらしました："+viewRangeText()+"（最新へ戻るには「最新 ▶」、右側の余白にも線を引けます）";
   return;}
@@ -526,7 +597,11 @@ function endPointer(e){
  }
  preview=null;dragStart=null;adjust=null;cv.style.cursor="crosshair";draw();}
 cv.addEventListener("pointerup",endPointer);
-cv.addEventListener("pointercancel",endPointer);
+cv.addEventListener("pointercancel",e=>{
+ activePointers.delete(e.pointerId);
+ if(pinch){if(activePointers.size<2){pinch=null;pinchSuppress=activePointers.size>0;}return;}
+ if(pinchSuppress){if(activePointers.size===0)pinchSuppress=false;return;}
+ panDrag=null;axisDrag=null;preview=null;dragStart=null;adjust=null;consumed=false;eraseSnapshot=null;draw();});
 cv.addEventListener("pointerleave",()=>{if(hover||hoverIndex!==null){hover=null;hoverIndex=null;draw();}});
 cv.addEventListener("wheel",e=>{
  e.preventDefault(); // チャート上ではページがスクロールしないようにする
@@ -618,12 +693,12 @@ $("cancelBtn").onclick=()=>{
  if(d&&d.locked){$("hint").textContent="🔒 ロック中の線は消せません";return;}
  drawings.splice(editing,1);saveDrawings();setEditing(null);
  setTool(null,(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）。選択は解除しました");};
-function setSymbol(s){setEditing(null);pricePan=0;wheelAccum=0;viewOffset=0;panDrag=null;symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
+function setSymbol(s){setEditing(null);pricePan=0;wheelAccum=0;viewOffset=0;zoomX=1;zoomY=1;panDrag=null;pinch=null;pinchSuppress=false;activePointers.clear();symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
  $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles(true);}
 $("symGold").onclick=()=>setSymbol("GOLD");
 $("symBtc").onclick=()=>setSymbol("BTC");
 $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;
- tf=b.dataset.tf;pricePan=0;wheelAccum=0;viewOffset=0;panDrag=null;document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
+ tf=b.dataset.tf;pricePan=0;wheelAccum=0;viewOffset=0;zoomX=1;zoomY=1;panDrag=null;pinch=null;pinchSuppress=false;activePointers.clear();document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
  fetchCandles(true);});
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setEditing(null); // ツールを替えたら調整は完了扱い
@@ -631,8 +706,8 @@ document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setTool(tool===b.dataset.tool?null:b.dataset.tool);});
 $("pastBtn").onclick=()=>{viewOffset=clampViewOffset(viewOffset+35);draw();
  $("hint").textContent="昔へずらしました："+viewRangeText()+"（左右ドラッグでも動かせます）";};
-$("latestBtn").onclick=()=>{viewOffset=0;draw();
- $("hint").textContent="最新に戻りました（現在値より右は余白で、そこにも線を引けます）";};
+$("latestBtn").onclick=()=>{viewOffset=0;zoomX=1;zoomY=1;pricePan=0;draw();
+ $("hint").textContent="最新・等倍に戻りました（現在値より右は余白で、そこにも線を引けます）";};
 $("clearBtn").onclick=()=>{setEditing(null);hoverIndex=null;
  const locked=drawings.filter(d=>d.locked);drawings=locked;saveDrawings();draw();
  $("hint").textContent=locked.length?"ロック中の"+locked.length+"本を残して消しました":"全部消しました";};
@@ -679,6 +754,8 @@ $("fsBtn").onclick=async()=>{
  fsLabel();};
 document.addEventListener("fullscreenchange",fsLabel);
 window.addEventListener("resize",draw);
+["gesturestart","gesturechange","gestureend"].forEach(ev=>
+ document.addEventListener(ev,e=>e.preventDefault(),{passive:false})); // iPad Safariのページ拡大に吸われない
 loadDrawings();fetchOffsets();fetchCandles(true);
 setInterval(()=>fetchCandles(false),15000);setInterval(fetchOffsets,60000);
 </script>

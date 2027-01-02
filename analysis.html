@@ -67,7 +67,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v14 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v15 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -213,9 +213,9 @@ function ptXY(t,p){if(!scale)return null;const v=scale.view;
  const frac=v.length>1?(t-t0)/(t1-t0):0;
  return {x:scale.step/2+frac*(scale.plotW-scale.step),y:scale.y(p)};}
 function handleDot(ctx,pt,col){ctx.beginPath();ctx.arc(pt.x,pt.y,10,0,Math.PI*2);
- ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#fff";ctx.stroke();ctx.lineWidth=1.8;}
+ ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#fff";ctx.stroke();ctx.lineWidth=1;}
 function drawOne(ctx,d,prev,showHandles){
- ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=1.8;
+ ctx.save();ctx.globalAlpha=prev?0.7:1;ctx.lineWidth=1;
  const seg=(a,b,col,dash)=>{ctx.strokeStyle=col;ctx.setLineDash(dash||[]);
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);};
  if(d.type==="range"){

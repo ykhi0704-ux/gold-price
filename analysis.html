@@ -70,14 +70,14 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v21 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v22 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false;
+let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null;
 const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
@@ -369,6 +369,13 @@ cv.addEventListener("pointerdown",e=>{
  if(e.pointerType==="mouse"&&e.button===2)return; // 右クリック消去はcontextmenuで1回だけ
  if(e.pointerType==="mouse"&&e.button!==0)return;
  consumed=false;
+ if(scale&&px0>=scale.plotW){ // 右側の価格バーを掴んだら価格軸ドラッグ（線は増えない・調整にもならない）
+  e.preventDefault(); // iPadのタッチでもページスクロールに吸われない（canvasはtouch-action:none）
+  try{cv.setPointerCapture(e.pointerId);}catch(err){}
+  axisDrag={y:py0,pan:pricePan,range:scale.hi-scale.lo,plotH:scale.plotH};
+  dragStart=null;adjust=null;preview=null;hover=null;cv.style.cursor="ns-resize";
+  $("hint").textContent="価格バーを掴んでいます。そのまま上下にドラッグしてください（指・マウスどちらでもOK）";
+  draw();return;}
  if(tool==="erase"||tool==="lock")setEditing(null); // 調整中でも消しゴム／ロックを優先する
  if(tool==="erase"){ // 押した瞬間に消す（pointerupの座標ずれ・吸われに影響されない）
   downXY={x:px0,y:py0};dragStart=null;adjust=null;consumed=true;
@@ -394,13 +401,17 @@ cv.addEventListener("pointerdown",e=>{
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
  const cur=xyToPt(px,py);
+ if(axisDrag){e.preventDefault();
+  // 掴んだまま上下に動かすと、チャートが指／マウスについてくる向きに価格軸がずれる
+  pricePan=axisDrag.pan+(py-axisDrag.y)/Math.max(1,axisDrag.plotH)*axisDrag.range;
+  draw();return;}
  if(!dragStart){ // hover (mouse / pen): crosshair + cursor over handles
   if(e.pointerType==="mouse"||e.pointerType==="pen"){
    hover=cur?{x:px,y:py,p:cur.p}:null;
    const ni=nearestDrawing(px,py,HOVER_DIST);
    hoverIndex=ni>=0?ni:null; // 当たった線は色が反転する
    const h=editing!==null?findHandle(px,py,editing):findHandle(px,py);
-   cv.style.cursor=h?"grab":(hoverIndex!==null&&(tool==="erase"||tool==="lock"))?"pointer":"crosshair";
+   cv.style.cursor=(scale&&px>=scale.plotW)?"ns-resize":h?"grab":(hoverIndex!==null&&(tool==="erase"||tool==="lock"))?"pointer":"crosshair";
    draw();}
   return;}
  if(!cur)return;
@@ -408,6 +419,10 @@ cv.addEventListener("pointermove",e=>{
  if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){
+ if(axisDrag){axisDrag=null;cv.style.cursor="crosshair";draw();
+  if(scale)$("hint").textContent="価格軸を上下にずらしました：表示 "+fmt(scale.lo)+"〜"+fmt(scale.hi)
+   +"（銘柄や時間足を替えると戻ります）";
+  return;}
  if(consumed){consumed=false;preview=null;dragStart=null;adjust=null;draw();return;}
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cur=xyToPt(px,py);
  if(adjust){saveDrawings();

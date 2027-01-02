@@ -67,7 +67,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:4px">analysis-v15 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:4px">analysis-v16 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -247,10 +247,12 @@ function drawOne(ctx,d,prev,showHandles){
   ctx.restore();return;}
  const A=ptXY(d.t1,d.p1),B=ptXY(d.t2,d.p2);if(!A||!B){ctx.restore();return;}
  if(d.type==="hline"){seg({x:0,y:A.y},{x:scale.plotW,y:A.y},"#ffd75e");}
- else if(d.type==="trend"){seg(A,B,"#4dd0e1");
-  // extend a little beyond both ends for readability
+ else if(d.type==="trend"){
+  // 2つの丸を通る直線を左右両方向へ画面端まで延長する
   const dx=B.x-A.x,dy=B.y-A.y;
-  seg({x:A.x-dx*0.3,y:A.y-dy*0.3},{x:B.x+dx*0.3,y:B.y+dy*0.3},"rgba(77,208,225,.35)");}
+  if(Math.abs(dx)<0.001){seg({x:A.x,y:0},{x:A.x,y:scale.plotH},"#4dd0e1");}
+  else{const slope=dy/dx;
+   seg({x:0,y:A.y-slope*A.x},{x:scale.plotW,y:A.y+slope*(scale.plotW-A.x)},"#4dd0e1");}}
  else if(d.type==="fib"){
   FIB_LEVELS.forEach(r=>{
    const p=d.p1+(d.p2-d.p1)*r,yy=scale.y(p);

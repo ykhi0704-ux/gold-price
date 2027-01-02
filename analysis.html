@@ -40,6 +40,8 @@ a{color:#9cf}
 <button id="symGold" class="on" type="button">Gold</button>
 <button id="symBtc" type="button">BTC</button>
 <button type="button" onclick="location.href='./?v='+Date.now()">価格アプリ</button>
+<button id="pastBtn" type="button">◀ 昔</button>
+<button id="latestBtn" type="button">最新 ▶</button>
 <button id="fsBtn" type="button">⛶ 全画面</button>
 </div>
 <div class="row" id="tfRow">
@@ -69,19 +71,21 @@ a{color:#9cf}
 <button id="cancelBtn" type="button">キャンセル（消す）</button>
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
-<div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v24 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。現在値より右の薄い未来エリアにも線を引けます。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div id="hint">描画ボタンを押して線を引く（同じボタンをもう一回押すと選択解除）。選択していないときはチャートを左右ドラッグで昔・未来へずらせます</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v25 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。選択していないときはチャートを左右ドラッグで昔まで戻ったり右へずらしたりでき、現在値より右は自動的に余白になって線を引けます。日足・週足も1年以上前まで戻れます。マウスホイール、または右側の価格バーを掴んで上下ドラッグ（指でもOK）で価格軸を上下にずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const API="https://www.okx.com/api/v5/market/";
 const SYMS={GOLD:{inst:"XAU-USDT-SWAP",offset:-6.8,dec:1},BTC:{inst:"BTC-USDT-SWAP",offset:20,dec:0}}; // MT5業者価格基準の実測補正（2026-12-31朝: Gold中央値-6.8、BTC約+20）
-let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null;
+let symbol="GOLD", tf="15m", tool=null, candles=[], rawCandles=[], drawings=[], preview=null, dragStart=null, adjust=null, hover=null, hoverIndex=null, editing=null, wheelAccum=0, pricePan=0, consumed=false, axisDrag=null, viewOffset=0, panDrag=null, loadedKey="";
 const HOVER_DIST=18, ERASE_DIST=36; // 反転判定18px、消去判定はそれより広い36px（反転した線は必ず消去範囲内）
 const FIB_LEVELS=[0,0.2,0.382,0.5,0.618,0.7,1,1.2,1.618,2];
 const VIEW_BARS=70; // 表示するローソク足の本数
-const FUTURE_BARS=60; // 現在値より右の未来分の余白（60本分）。現在値が真ん中ぐらいに来て、右半分が未来エリアになる。この範囲にも線のつまみを置ける
+const FUTURE_BARS=60; // 初期表示で現在値より右に空く分（現在値が真ん中ぐらい）。余白は固定ではなく、左右ドラッグでずらすと右側は自動的に余白になる
+const MAX_FUTURE_DRAW=300; // 現在値より右へ線を置ける上限（本数分）
+const FETCH_BARS={"1m":600,"5m":900,"15m":900,"1H":900,"4H":900,"1D":900,"1W":600}; // 日足900本＝約2年半、週足600本＝約11年分まで取得
 const TF_MS={"1m":60000,"5m":300000,"15m":900000,"1H":3600000,"4H":14400000,"1D":86400000,"1W":604800000};
 const TOOL_NAMES={trend:"トレンドライン",hline:"水平線",fib:"フィボナッチ",range:"レンジ",triangle:"三角持ち合い"};
 function setEditing(i){
@@ -133,15 +137,62 @@ function loadDrawings(){try{drawings=JSON.parse(localStorage.getItem("analysisDr
 function saveDrawings(){try{localStorage.setItem("analysisDrawings_"+symbol,JSON.stringify(drawings));}catch(e){}}
 function ema(vals,n){const k=2/(n+1);let out=[],prev=null;
  for(const v of vals){prev=prev===null?v:v*k+prev*(1-k);out.push(prev);}return out;}
-async function fetchCandles(){
+async function fetchPage(sym,tf_,after,limit){
+ const r=await fetch(API+"candles?instId="+SYMS[sym].inst+"&bar="+tf_+"&limit="+limit+(after?"&after="+after:""));
+ const d=await r.json();
+ return (d.data||[]).map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4]}));}
+async function fetchCandles(full){
+ const sym=symbol,tf_=tf,key=sym+"_"+tf_;
  try{
-  const r=await fetch(API+"candles?instId="+SYMS[symbol].inst+"&bar="+tf+"&limit=300");
-  const d=await r.json();
-  rawCandles=(d.data||[]).map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4]}))
-   .sort((a,b)=>a.t-b.t);
+  let rows=[];
+  if(full||loadedKey!==key||!rawCandles.length){
+   // 昔まで戻れるよう、afterでページをめくってまとめて取得する（1回300本まで）
+   const want=FETCH_BARS[tf_]||900;let after=null;
+   while(rows.length<want){
+    const page=await fetchPage(sym,tf_,after,300);
+    if(sym!==symbol||tf_!==tf)return; // 途中で銘柄・時間足が変わったら捨てる
+    if(!page.length)break;
+    rows=rows.concat(page);
+    after=Math.min.apply(null,page.map(c=>c.t));
+    if(page.length<300)break;}
+   loadedKey=key;
+  }else{
+   rows=await fetchPage(sym,tf_,null,10); // 更新時は直近だけ取って混ぜる
+   if(sym!==symbol||tf_!==tf)return;
+   rows=rows.concat(rawCandles);}
+  const byT=new Map();rows.forEach(c=>byT.set(c.t,c));
+  const merged=Array.from(byT.values()).sort((a,b)=>a.t-b.t);
+  // 昔を表示中に新しい足が増えたら、見ている場所がずれないようオフセットを足す
+  if(viewOffset>0&&rawCandles.length&&merged.length){
+   const oldLast=rawCandles[rawCandles.length-1].t;
+   viewOffset+=merged.filter(c=>c.t>oldLast).length;}
+  rawCandles=merged;
   applyOffset();draw();
  }catch(e){$("meta").textContent="取得に失敗しました（通信確認）";}
 }
+function clampViewOffset(v){
+ const maxOff=Math.max(0,candles.length-VIEW_BARS); // いちばん古い足まで
+ return Math.max(-90,Math.min(maxOff,v));} // 右へも自由にずらせる（右側は自動的に余白）
+function fracToTime(f){
+ if(!candles.length)return 0;
+ const last=candles[candles.length-1],li=candles.length-1,ms=TF_MS[tf]||900000;
+ if(f>=li)return last.t+(f-li)*ms;
+ if(f<=0)return candles[0].t+f*ms;
+ const i=Math.floor(f),fr=f-i;
+ return candles[i].t+(candles[i+1].t-candles[i].t)*fr;}
+function timeToFrac(t){
+ if(!candles.length)return 0;
+ const last=candles[candles.length-1],li=candles.length-1,ms=TF_MS[tf]||900000;
+ if(t>=last.t)return li+(t-last.t)/ms;
+ if(t<=candles[0].t)return (t-candles[0].t)/ms;
+ let loI=0,hiI=li;
+ while(hiI-loI>1){const mid=(loI+hiI)>>1;if(candles[mid].t<=t)loI=mid;else hiI=mid;}
+ const span=candles[hiI].t-candles[loI].t||ms;
+ return loI+(t-candles[loI].t)/span;}
+function viewRangeText(){
+ if(!scale)return "";
+ const d=new Date(fracToTime(scale.startIdx+VIEW_BARS/2));
+ return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日ごろを表示中";}
 function applyOffset(){const off=offsets[symbol];
  candles=rawCandles.map(c=>({t:c.t,o:c.o+off,h:c.h+off,l:c.l+off,c:c.c+off}));}
 async function fetchOffsets(){
@@ -175,22 +226,21 @@ function draw(){
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);
  if(!candles.length)return;
- const view=candles.slice(-VIEW_BARS);
+ viewOffset=clampViewOffset(viewOffset);
+ const startIdx=candles.length-VIEW_BARS-viewOffset; // 左右ドラッグでずらす表示位置（本数単位）
+ const i0=Math.max(0,Math.floor(startIdx)-1);
+ const i1=Math.min(candles.length-1,Math.ceil(startIdx+VIEW_BARS+FUTURE_BARS)+1);
+ const view=candles.slice(i0,i1+1);
  const padR=64,plotW=W-padR,plotH=H-18;
  let lo=1e18,hi=-1e18;view.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h);});
+ if(!view.length){const last0=candles[candles.length-1];lo=last0.l;hi=last0.h;}
  drawings.concat(preview?[preview]:[]).forEach(d=>drawingPrices(d).forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);}));
  const pad=(hi-lo)*0.06||1;lo-=pad;hi+=pad;
  lo+=pricePan;hi+=pricePan; // ホイールで右側の価格軸（表示範囲）を上下にずらす
- const step=plotW/(view.length+FUTURE_BARS); // 右側に未来分の余白を持たせ、現在値を真ん中ぐらいに置く
- const x=i=>step*i+step/2, y=p=>plotH-(p-lo)/(hi-lo)*plotH;
- scale={view,step,plotW,plotH,lo,hi,x,y};
- // 未来エリア（現在値より右）を薄く色付けし、境界に点線を引く
- const futureX=x(view.length-1)+step/2;
- ctx.fillStyle="rgba(255,215,94,.05)";ctx.fillRect(futureX,0,plotW-futureX,plotH);
- ctx.strokeStyle="rgba(255,215,94,.45)";ctx.setLineDash([5,5]);
- ctx.beginPath();ctx.moveTo(futureX,0);ctx.lineTo(futureX,plotH);ctx.stroke();ctx.setLineDash([]);
- ctx.fillStyle="rgba(255,215,94,.75)";ctx.font="11px sans-serif";ctx.textAlign="left";
- ctx.fillText("未来 →",futureX+6,12);
+ const step=plotW/(VIEW_BARS+FUTURE_BARS);
+ const x=i=>step/2+(i-startIdx)*step, y=p=>plotH-(p-lo)/(hi-lo)*plotH; // iは全データ中の足番号
+ scale={view,startIdx,i0,step,plotW,plotH,lo,hi,x,y};
+ // 余白は固定で決めない。左右にずらすと現在値より右は自動的に余白になる
  // grid + price labels
  ctx.font="11px sans-serif";ctx.textBaseline="middle";
  for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,yy=y(p);
@@ -198,30 +248,25 @@ function draw(){
   ctx.fillStyle="#aaa";ctx.fillText(fmt(p),plotW+4,yy);}
  // time axis labels
  ctx.fillStyle="#888";ctx.font="10px sans-serif";ctx.textAlign="center";
- const labelEvery=Math.max(1,Math.floor(view.length/6));
  const timeLab=t=>{const d=new Date(t);
-  return (tf==="1D"||tf==="1W")?(d.getMonth()+1)+"/"+d.getDate()
-   :d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});};
- view.forEach((c,i)=>{if(i%labelEvery&&i!==view.length-1)return;
-  ctx.fillText(timeLab(c.t),Math.min(plotW-18,Math.max(18,x(i))),H-8);});
- // 未来エリアの時間軸ラベル（時間足の間隔で未来分も出す）
- for(let k=labelEvery;k<=FUTURE_BARS;k+=labelEvery){
-  const xx=x(view.length-1+k);
+  return (tf==="1D"||tf==="1W")?String(d.getFullYear()).slice(2)+"/"+(d.getMonth()+1)+"/"+d.getDate()
+   :(d.getMonth()+1)+"/"+d.getDate()+" "+d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});};
+ for(let s=0;s<=VIEW_BARS+FUTURE_BARS;s+=15){
+  const xx=step/2+s*step;
   if(xx>plotW-18)break;
-  ctx.fillStyle="rgba(255,215,94,.7)";
-  ctx.fillText(timeLab(view[view.length-1].t+k*(TF_MS[tf]||900000)),xx,H-8);}
+  ctx.fillText(timeLab(fracToTime(startIdx+s)),Math.max(24,xx),H-8);}
  ctx.textAlign="left";
  // candles
- view.forEach((c,i)=>{const up=c.c>=c.o,col=up?"#26a69a":"#ef5350";
+ view.forEach((c,j)=>{const i=i0+j,up=c.c>=c.o,col=up?"#26a69a":"#ef5350";
   ctx.strokeStyle=col;ctx.fillStyle=col;
   ctx.beginPath();ctx.moveTo(x(i),y(c.h));ctx.lineTo(x(i),y(c.l));ctx.stroke();
   const bw=Math.max(2,step*0.65),top=y(Math.max(c.o,c.c)),bot=y(Math.min(c.o,c.c));
   ctx.fillRect(x(i)-bw/2,top,bw,Math.max(1,bot-top));});
  // EMAs (computed on full series, drawn on view)
- const closes=candles.map(c=>c.c),start=candles.length-view.length;
+ const closes=candles.map(c=>c.c);
  [[25,"#4dd0e1"],[200,"#fb923c"]].forEach(([n,col])=>{
   const e=ema(closes,n);ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.beginPath();
-  view.forEach((c,i)=>{const xx=x(i),yy=y(e[start+i]);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
+  view.forEach((c,j)=>{const i=i0+j,xx=x(i),yy=y(e[i]);j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
   ctx.stroke();ctx.lineWidth=1;});
  // drawings
  drawings.forEach((d,i)=>drawOne(ctx,d,false,i===editing,i===hoverIndex));
@@ -235,16 +280,12 @@ function draw(){
  const last=candles[candles.length-1];
  $("price").textContent=fmt(last.c);
  $("meta").textContent=symbol+" "+tf+" / MT5基準(補正"+(offsets[symbol]>0?"+":"")+offsets[symbol]+"・"+offsetNote+") / "
-  +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本";
+  +new Date(last.t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新 / 線 "+drawings.length+"本"
+  +(Math.abs(viewOffset)>1?" / "+viewRangeText():"");
 }
-function ptXY(t,p){if(!scale)return null;const v=scale.view;
- const t0=v[0].t,t1=v[v.length-1].t;
- const xLast=scale.step/2+(v.length-1)*scale.step; // 現在値（最新足）の位置＝真ん中ぐらい
- let xx;
- if(t<=t1){const frac=v.length>1?(t-t0)/(t1-t0):0;
-  xx=scale.step/2+frac*((v.length-1)*scale.step);}
- else xx=xLast+(t-t1)/(TF_MS[tf]||900000)*scale.step; // 未来分は時間足の間隔で右へ
- return {x:xx,y:scale.y(p)};}
+function ptXY(t,p){if(!scale)return null;
+ // 線は時刻・価格で保持し、足番号へ換算して描くので左右にずらしても位置が壊れない
+ return {x:scale.step/2+(timeToFrac(t)-scale.startIdx)*scale.step,y:scale.y(p)};}
 function handleDot(ctx,pt,col){ctx.beginPath();ctx.arc(pt.x,pt.y,10,0,Math.PI*2);
  ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#fff";ctx.stroke();ctx.lineWidth=1;}
 function drawOne(ctx,d,prev,showHandles,isHover){
@@ -303,15 +344,12 @@ function drawOne(ctx,d,prev,showHandles,isHover){
    handleDot(ctx,A,col);handleDot(ctx,B,col);}}
  ctx.restore();
 }
-function xyToPt(px,py){if(!scale)return null;const v=scale.view;
- // 現在値より右の未来エリアまで置ける（右端は未来60本分まで。価格バーの手前で止める）
- const maxBars=(v.length-1)+FUTURE_BARS;
- const bars=Math.max(0,Math.min(maxBars,(px-scale.step/2)/Math.max(1,scale.step)));
- let t;
- if(bars<=v.length-1)t=v.length>1?v[0].t+(bars/(v.length-1))*(v[v.length-1].t-v[0].t):v[0].t;
- else t=v[v.length-1].t+(bars-(v.length-1))*(TF_MS[tf]||900000); // 未来の時刻は時間足の間隔で計算
+function xyToPt(px,py){if(!scale)return null;
+ // 現在値より右の余白にも置ける（右へずらした分だけ余白が広がる）
+ const frac=scale.startIdx+(px-scale.step/2)/Math.max(1,scale.step);
+ const clamped=Math.max(0,Math.min((candles.length-1)+MAX_FUTURE_DRAW,frac));
  const p=scale.lo+(scale.plotH-py)/scale.plotH*(scale.hi-scale.lo);
- return {t:Math.round(t),p};}
+ return {t:Math.round(fracToTime(clamped)),p};}
 const cv=$("cv");let downXY=null;
 function makeShape(a,b){
  const t1=Math.min(a.t,b.t),t2=Math.max(a.t,b.t);
@@ -375,10 +413,10 @@ function applyAdjust(cur){
   else{
    line.t2=Math.max(oLine.t1,Math.round(oLine.t2+dt));
    line.p2=isTop?Math.max(oOther.p2+gap,oLine.p2+dp):Math.min(oOther.p2-gap,oLine.p2+dp);}}
- // つまみは未来エリアの右端（未来60本分）より先へは行かない
- if(scale&&scale.view.length){
-  const maxT=scale.view[scale.view.length-1].t+FUTURE_BARS*(TF_MS[tf]||900000);
-  const minT=scale.view[0].t;
+ // つまみは取得済みのいちばん古い足より前・未来上限より先へは行かない
+ if(candles.length){
+  const maxT=candles[candles.length-1].t+MAX_FUTURE_DRAW*(TF_MS[tf]||900000);
+  const minT=candles[0].t;
   const clampT=v=>Math.max(minT,Math.min(maxT,v));
   if(d.type==="triangle"){d.top.t1=clampT(d.top.t1);d.top.t2=clampT(d.top.t2);
    d.bottom.t1=clampT(d.bottom.t1);d.bottom.t2=clampT(d.bottom.t2);}
@@ -418,9 +456,11 @@ cv.addEventListener("pointerdown",e=>{
   if(!adjust)$("hint").textContent="調整中です。丸をドラッグで微調整、終わったら「✓ 完了」を押してください";
   return;}
  if(!tool){dragStart=null;adjust=null;preview=null;
+  // 選択していないときは左右ドラッグで昔・未来へずらせる（右側は自動的に余白）
+  panDrag={x:downXY.x,offset:viewOffset,moved:false};
   $("hint").textContent=nearestDrawing(downXY.x,downXY.y,HOVER_DIST)>=0
-   ?"選択は解除中です。この線を消すには「🧽 消しゴム」を押してからクリック、または右クリックしてください"
-   :"選択は解除中です。線を引くには下の描画ボタンを押してください（もう一回押すと解除）";
+   ?"選択は解除中です。左右ドラッグで昔へ戻れます。この線を消すには「🧽 消しゴム」を押してからクリック、または右クリックしてください"
+   :"選択は解除中です。左右ドラッグで昔・未来へずらせます。線を引くには下の描画ボタンを押してください";
   draw();return;}
  dragStart=xyToPt(downXY.x,downXY.y);
  adjust=beginAdjust(findHandle(downXY.x,downXY.y),dragStart);
@@ -429,6 +469,13 @@ cv.addEventListener("pointerdown",e=>{
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
  const cur=xyToPt(px,py);
+ if(panDrag){e.preventDefault();
+  const dx=px-panDrag.x;
+  if(Math.abs(dx)>4)panDrag.moved=true;
+  if(panDrag.moved&&scale){viewOffset=clampViewOffset(panDrag.offset+dx/Math.max(1,scale.step));
+   cv.style.cursor="grabbing";draw();
+   $("hint").textContent="左右にずらしています："+viewRangeText()+"（最新へ戻るには「最新 ▶」）";}
+  return;}
  if(axisDrag){e.preventDefault();
   // 掴んだまま上下に動かすと、チャートが指／マウスについてくる向きに価格軸がずれる
   pricePan=axisDrag.pan+(py-axisDrag.y)/Math.max(1,axisDrag.plotH)*axisDrag.range;
@@ -447,6 +494,9 @@ cv.addEventListener("pointermove",e=>{
  if(tool==="hline"||tool==="erase"||tool==="lock")return;
  preview=makeShape(dragStart,cur);draw();});
 function endPointer(e){
+ if(panDrag){const moved=panDrag.moved;panDrag=null;cv.style.cursor="crosshair";draw();
+  if(moved)$("hint").textContent="左右にずらしました："+viewRangeText()+"（最新へ戻るには「最新 ▶」、右側の余白にも線を引けます）";
+  return;}
  if(axisDrag){axisDrag=null;cv.style.cursor="crosshair";draw();
   if(scale)$("hint").textContent="価格軸を上下にずらしました：表示 "+fmt(scale.lo)+"〜"+fmt(scale.hi)
    +"（銘柄や時間足を替えると戻ります）";
@@ -549,7 +599,7 @@ function setTool(t,msg){
  tool=t;
  document.body.classList.toggle("erase-mode",tool==="erase");
  document.querySelectorAll("button[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool===tool));
- $("hint").textContent=msg||(tool===null?"選択を解除しました。チャートを触っても線は出ません（引くには描画ボタンを押してください）":
+ $("hint").textContent=msg||(tool===null?"選択を解除しました。チャートを左右ドラッグで昔・未来へずらせます（線は出ません。引くには描画ボタンを押してください）":
   tool==="hline"?"チャートをタップで水平線（もう一回押すと解除）":
   tool==="erase"?"🧽 消しゴム中（赤い枠）：色が反転した線をクリックするとその線だけ消えます（🔒は消えません。もう一回押すと解除）":
   tool==="lock"?"ロック中：線にマウスを合わせると色が反転、クリックでロック／解除が切り替わります（もう一回押すと解除）":
@@ -568,17 +618,21 @@ $("cancelBtn").onclick=()=>{
  if(d&&d.locked){$("hint").textContent="🔒 ロック中の線は消せません";return;}
  drawings.splice(editing,1);saveDrawings();setEditing(null);
  setTool(null,(d?(TOOL_NAMES[d.type]||"線"):"線")+"を取り消しました（残り"+drawings.length+"本）。選択は解除しました");};
-function setSymbol(s){setEditing(null);pricePan=0;wheelAccum=0;symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
- $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles();}
+function setSymbol(s){setEditing(null);pricePan=0;wheelAccum=0;viewOffset=0;panDrag=null;symbol=s;$("symGold").classList.toggle("on",s==="GOLD");
+ $("symBtc").classList.toggle("on",s==="BTC");loadDrawings();fetchCandles(true);}
 $("symGold").onclick=()=>setSymbol("GOLD");
 $("symBtc").onclick=()=>setSymbol("BTC");
 $("tfRow").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;
- tf=b.dataset.tf;pricePan=0;wheelAccum=0;document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
- fetchCandles();});
+ tf=b.dataset.tf;pricePan=0;wheelAccum=0;viewOffset=0;panDrag=null;document.querySelectorAll("#tfRow button").forEach(x=>x.classList.toggle("on",x===b));
+ fetchCandles(true);});
 document.querySelectorAll("button[data-tool]").forEach(b=>b.onclick=()=>{
  setEditing(null); // ツールを替えたら調整は完了扱い
  // 同じボタンをもう一回押したら選択解除（チャートを触っても線が出てこない）
  setTool(tool===b.dataset.tool?null:b.dataset.tool);});
+$("pastBtn").onclick=()=>{viewOffset=clampViewOffset(viewOffset+35);draw();
+ $("hint").textContent="昔へずらしました："+viewRangeText()+"（左右ドラッグでも動かせます）";};
+$("latestBtn").onclick=()=>{viewOffset=0;draw();
+ $("hint").textContent="最新に戻りました（現在値より右は余白で、そこにも線を引けます）";};
 $("clearBtn").onclick=()=>{setEditing(null);hoverIndex=null;
  const locked=drawings.filter(d=>d.locked);drawings=locked;saveDrawings();draw();
  $("hint").textContent=locked.length?"ロック中の"+locked.length+"本を残して消しました":"全部消しました";};
@@ -625,8 +679,8 @@ $("fsBtn").onclick=async()=>{
  fsLabel();};
 document.addEventListener("fullscreenchange",fsLabel);
 window.addEventListener("resize",draw);
-loadDrawings();fetchOffsets();fetchCandles();
-setInterval(fetchCandles,15000);setInterval(fetchOffsets,60000);
+loadDrawings();fetchOffsets();fetchCandles(true);
+setInterval(()=>fetchCandles(false),15000);setInterval(fetchOffsets,60000);
 </script>
 </body>
 </html>

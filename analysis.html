@@ -9,10 +9,10 @@
 .wrap{max-width:none;margin:0 auto;padding:4px;position:relative}
 .wrap:fullscreen{background:#111;overflow:auto;padding:10px}
 .wrap.pseudo{position:fixed;inset:0;z-index:50;background:#111;overflow:auto;padding:10px}
-.wrap:fullscreen canvas,.wrap.pseudo canvas{height:calc(100dvh - 132px);min-height:300px}
-@media(min-width:700px){canvas{height:calc(100dvh - 132px)}button{padding:6px 2px}}
+.wrap:fullscreen canvas,.wrap.pseudo canvas{height:calc(100dvh - 152px);min-height:300px}
+@media(min-width:700px){canvas{height:calc(100dvh - 152px)}button{padding:6px 2px}}
 .row{display:flex;gap:3px;margin-bottom:3px;flex-wrap:wrap}
-button{flex:1;min-width:36px;padding:6px 2px;font-size:12px;font-weight:700;border-radius:6px;white-space:nowrap;border:1px solid #444;background:#222;color:#eee}
+button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:6px 2px;font-size:12px;font-weight:700;border-radius:6px;white-space:nowrap;border:1px solid #444;background:#222;color:#eee}
 button.on{background:#ffd75e;color:#111;border-color:#ffd75e}
 button.tool.on{background:#7c3aed;color:#fff;border-color:#c4b5fd}
 button[data-tool="erase"].on{background:#b91c1c;color:#fff;border-color:#fca5a5}
@@ -24,11 +24,11 @@ body.erase-mode #hint{background:#3a1616;color:#fecaca;border-radius:6px;padding
 #editLabel{flex:1.6;font-size:12px;font-weight:700;color:#ffd75e;padding:0 4px}
 #doneBtn{background:#ffd75e;color:#111;border-color:#ffd75e}
 #cancelBtn{background:#3a2222;color:#fca5a5;border-color:#7f1d1d}
-#pricebar{position:absolute;top:8px;left:10px;z-index:5;pointer-events:none;text-shadow:0 1px 3px #000}
+#pricebar{position:absolute;top:8px;left:10px;z-index:5;pointer-events:none;background:rgba(17,17,17,.55);border-radius:6px;padding:2px 6px}
 #price{font-size:22px;font-weight:800;color:#ffd75e;line-height:1.1}
 .small{font-size:11px;color:#aaa}
 #hint{min-height:15px;font-size:11px;color:#cde}
-canvas{width:100%;height:calc(100dvh - 132px);min-height:320px;display:block;background:#141416;border-radius:10px;touch-action:none;cursor:crosshair}
+canvas{width:100%;height:calc(100dvh - 152px);min-height:320px;display:block;background:#141416;border-radius:10px;touch-action:none;cursor:crosshair}
 a{color:#9cf}
 </style>
 </head>
@@ -70,7 +70,7 @@ a{color:#9cf}
 <button id="doneBtn" type="button">✓ 完了</button>
 </div>
 <div id="hint">ドラッグで線を引く（指・マウスどちらでもOK）</div>
-<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v19 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
+<div class="small" style="text-align:center;padding:2px;font-size:10px">analysis-v20 / ローソク足＋25EMA（水色）＋200EMA（橙）だけの実践用。マウスホイールで右側の価格軸を上下に少しずらせます。価格はMT5業者価格基準（補正量は1分ごとに自動調整、古い場合は固定補正）。</div>
 </div>
 <script>
 "use strict";
@@ -168,7 +168,7 @@ function fmt(p){return p.toLocaleString("ja-JP",{minimumFractionDigits:SYMS[symb
 function draw(){
  const cv=$("cv"),dpr=window.devicePixelRatio||1;
  const W=cv.clientWidth,H=cv.clientHeight;
- if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr;}
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,W,H);
  if(!candles.length)return;
@@ -186,6 +186,15 @@ function draw(){
  for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,yy=y(p);
   ctx.strokeStyle="#2a2a2e";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(plotW,yy);ctx.stroke();
   ctx.fillStyle="#aaa";ctx.fillText(fmt(p),plotW+4,yy);}
+ // time axis labels
+ ctx.fillStyle="#888";ctx.font="10px sans-serif";ctx.textAlign="center";
+ const labelEvery=Math.max(1,Math.floor(view.length/6));
+ view.forEach((c,i)=>{if(i%labelEvery&&i!==view.length-1)return;
+  const d=new Date(c.t);
+  const lab=(tf==="1D"||tf==="1W")?(d.getMonth()+1)+"/"+d.getDate()
+   :d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+  ctx.fillText(lab,Math.min(plotW-18,Math.max(18,x(i))),H-8);});
+ ctx.textAlign="left";
  // candles
  view.forEach((c,i)=>{const up=c.c>=c.o,col=up?"#26a69a":"#ef5350";
   ctx.strokeStyle=col;ctx.fillStyle=col;
